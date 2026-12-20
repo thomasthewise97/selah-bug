@@ -354,6 +354,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
         <input type="url" id="setSyncUrl" placeholder="https://script.google.com/macros/s/.../exec">
       </div>
       <button class="btn btn-sleep" style="width:100%;" onclick="saveSettings()">Save Settings</button>
+      <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="manualSync()">Sync Now</button>
       <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="requestNotifications()">Enable Notifications</button>
       <p style="font-size:0.85rem; color:var(--muted); margin-top:12px;">
         Birthdate drives age-based defaults. Adaptive averages from recent logs are used when available. Sync updates when the app is open. Add to Home Screen for best iPhone experience.
@@ -387,6 +388,17 @@ function load() {
   const saved = localStorage.getItem('babyTrackerData');
   if (saved) {
     try { Object.assign(data, JSON.parse(saved)); } catch(e) {}
+  }
+  // Support client-side #sync=<encodedUrl> link without exposing URL in repo
+  if (window.location.hash && window.location.hash.startsWith('#sync=')) {
+    try {
+      const hashUrl = decodeURIComponent(window.location.hash.slice(6)).trim();
+      if (hashUrl.startsWith('https://')) {
+        data.syncUrl = hashUrl;
+        localStorage.setItem('babyTrackerData', JSON.stringify(data));
+      }
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch(e) {}
   }
   normalizeData();
   updateAgeAndDefaults();
@@ -773,7 +785,8 @@ function applySleepStartInput() {
   setSleepStart(ts);
 }
 
-function saveSettings() {
+async function saveSettings() {
+  const prevSyncUrl = data.syncUrl || '';
   data.name = document.getElementById('setName').value.trim() || 'Selah';
   data.birthdate = document.getElementById('setBirthdate').value || '';
   const fi = parseInt(document.getElementById('setFeedInt').value);
@@ -782,10 +795,37 @@ function saveSettings() {
   if (ww) data.wakeWindow = ww;
   data.syncUrl = document.getElementById('setSyncUrl').value.trim();
   updateAgeAndDefaults();
-  save();
-  updateUI();
+
+  const syncUrlAddedOrChanged = data.syncUrl && data.syncUrl !== prevSyncUrl;
+  const isFreshDevice = data.sleeps.length === 0 && !data.currentSleepStart;
+
+  if (syncUrlAddedOrChanged && isFreshDevice) {
+    // Pull existing data from Google Sheets first so a brand-new phone never overwrites it with empty state
+    data.lastSync = 0;
+    localStorage.setItem('babyTrackerData', JSON.stringify(data));
+    updateUI();
+    showSection('dashboard');
+    await pullSync(true);
+  } else {
+    save();
+    updateUI();
+    showSection('dashboard');
+    if (syncUrlAddedOrChanged) await pullSync(true);
+  }
+}
+
+async function manualSync() {
+  const inputUrl = document.getElementById('setSyncUrl').value.trim();
+  if (inputUrl && inputUrl !== data.syncUrl) {
+    data.syncUrl = inputUrl;
+    localStorage.setItem('babyTrackerData', JSON.stringify(data));
+  }
+  if (!data.syncUrl) {
+    alert('Paste your Google Apps Script URL first.');
+    return;
+  }
+  await pullSync(true);
   showSection('dashboard');
-  alert('Settings saved!');
 }
 
 function clearAllData() {
@@ -819,31 +859,43 @@ async function pushSync() {
       body: JSON.stringify({ action: 'sync', data: data, device: navigator.userAgent.slice(0,50) })
     });
     const json = await res.json();
+    if (json.success && json.updated) {
+      data.lastSync = json.updated;
+      localStorage.setItem('babyTrackerData', JSON.stringify(data));
+    }
     document.getElementById('syncStatus').textContent = json.success ? 'Synced just now' : 'Sync failed';
   } catch(e) {
     document.getElementById('syncStatus').textContent = 'Sync error';
   }
 }
 
-async function pullSync() {
+async function pullSync(force) {
   if (!data.syncUrl) return;
   try {
-    const res = await fetch(data.syncUrl);
+    const sep = data.syncUrl.includes('?') ? '&' : '?';
+    const res = await fetch(data.syncUrl + sep + '_t=' + Date.now(), { cache: 'no-store' });
     const json = await res.json();
-    if (json.success && json.data && json.updated > (data.lastSync || 0)) {
-      // Remote is newer — adopt its full state so cancels, ended sleeps and deletions propagate
+    if (json.success && json.data && (force || json.updated > (data.lastSync || 0))) {
       const remote = json.data;
+      if (remote.name) data.name = remote.name;
+      if ('birthdate' in remote && remote.birthdate) data.birthdate = remote.birthdate;
+      if (remote.wakeWindow) data.wakeWindow = remote.wakeWindow;
+      if (remote.feedInterval) data.feedInterval = remote.feedInterval;
       if (Array.isArray(remote.feeds)) data.feeds = remote.feeds;
       if (Array.isArray(remote.sleeps)) data.sleeps = remote.sleeps;
       if ('currentSleepStart' in remote) data.currentSleepStart = remote.currentSleepStart || null;
-      data.lastSync = json.updated;
+      if (json.updated) data.lastSync = json.updated;
       normalizeData();
-      localStorage.setItem('babyTrackerData', JSON.stringify(data)); // persist synced state without pushing back
+      localStorage.setItem('babyTrackerData', JSON.stringify(data));
       updateAgeAndDefaults();
       updateUI();
-      document.getElementById('syncStatus').textContent = 'Updated from other device';
+      document.getElementById('syncStatus').textContent = 'Synced';
+    } else if (json.success) {
+      document.getElementById('syncStatus').textContent = 'Up to date';
     }
-  } catch(e) {}
+  } catch(e) {
+    document.getElementById('syncStatus').textContent = 'Sync error';
+  }
 }
 
 function requestNotifications() {
