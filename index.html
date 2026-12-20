@@ -240,6 +240,32 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .start-edit-row .btn { padding: 12px 16px; background: white; color: var(--sleep); }
 .edit-msg { font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; font-weight: 600; }
 .sleep-clock .btn-end { width: 100%; padding: 16px 12px; font-size: 1.15rem; background: white; color: var(--success); margin-bottom: 14px; }
+
+.sleep-clock .btn-cancel-sleep {
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px 12px;
+  font-size: 0.95rem;
+  background: transparent;
+  color: white;
+  border: 2px solid rgba(255,255,255,0.8);
+}
+.history-item .history-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.history-item .history-when { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.btn-delete-sleep {
+  border: none;
+  background: #fdecea;
+  color: #c0392b;
+  border-radius: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 1.1rem;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-delete-sleep:active { transform: scale(0.95); }
 </style>
 </head>
 <body>
@@ -288,6 +314,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
         </div>
         <div class="edit-msg" id="sleepEditMsg"></div>
       </div>
+      <button type="button" class="btn btn-cancel-sleep" id="btnCancelSleep" onclick="cancelSleep()">✕ Cancel timer (started by mistake)</button>
     </div>
     <div class="card">
       <h3 style="margin-bottom:10px;">Quick Stats (Today)</h3>
@@ -467,11 +494,7 @@ function updateTimers() {
     document.getElementById('sleepTimer').textContent = '—';
   }
 
-  let lastWake = null;
-  if (data.sleeps.length > 0) {
-    const last = data.sleeps[data.sleeps.length - 1];
-    if (last.end) lastWake = last.end;
-  }
+  const lastWake = getLastWake();
   if (!data.currentSleepStart && lastWake) {
     const mins = Math.floor((now - lastWake) / 60000);
     document.getElementById('awakeTimer').textContent = formatDuration(mins);
@@ -516,10 +539,7 @@ function updateSuggestions() {
 
   let nextSleepText = 'Log sleep to see';
   if (!data.currentSleepStart) {
-    let lastWake = null;
-    if (data.sleeps.length > 0 && data.sleeps[data.sleeps.length-1].end) {
-      lastWake = data.sleeps[data.sleeps.length-1].end;
-    }
+    const lastWake = getLastWake();
     if (lastWake) {
       const next = lastWake + data.wakeWindow * 60000;
       if (next > now) {
@@ -549,28 +569,66 @@ function updateTodayStats() {
 function renderHistory() {
   const list = document.getElementById('historyList');
   const all = [];
-  data.sleeps.forEach(s => {
-    if (s.end) all.push({ time: s.end, type: 'sleep', text: `Slept ${formatDuration(s.durationMin)}` });
+  data.sleeps.forEach((s, idx) => {
+    if (s.end) all.push({ time: s.end, type: 'sleep', idx, text: 'Slept ' + formatDuration(s.durationMin) });
   });
   data.feeds.forEach(f => {
     let t = f.type.replace('-',' ');
-    if (f.amount) t += ` ${f.amount}oz`;
-    all.push({ time: f.time, type: 'feed', text: t + (f.notes ? ` — ${f.notes}` : '') });
+    if (f.amount) t += ' ' + f.amount + 'oz';
+    all.push({ time: f.time, type: 'feed', text: t + (f.notes ? ' — ' + f.notes : '') });
   });
   all.sort((a,b) => b.time - a.time);
   if (all.length === 0) {
     list.innerHTML = '<p style="color:var(--muted); text-align:center;">No activity yet. Start tracking!</p>';
     return;
   }
-  list.innerHTML = all.slice(0, 50).map(item => `
-    <div class="history-item">
-      <div>
-        <span class="badge badge-${item.type}">${item.type === 'sleep' ? 'SLEEP' : 'FEED'}</span>
-        ${item.text}
-      </div>
-      <div style="font-size:0.85rem; color:var(--muted);">${new Date(item.time).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})}</div>
-    </div>
-  `).join('');
+  const tOnly = ts => new Date(ts).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  list.innerHTML = all.slice(0, 50).map(item => {
+    const when = new Date(item.time).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+    let detail = '';
+    let del = '';
+    if (item.type === 'sleep') {
+      const s = data.sleeps[item.idx];
+      detail = '<div style="font-size:0.8rem; color:var(--muted);">' + tOnly(s.start) + ' – ' + tOnly(s.end) + '</div>';
+      del = '<button type="button" class="btn-delete-sleep" aria-label="Delete this sleep session" title="Delete this sleep session" onclick="deleteSleep(' + item.idx + ')">🗑️</button>';
+    }
+    return '<div class="history-item"><div>' +
+      '<span class="badge badge-' + item.type + '">' + (item.type === 'sleep' ? 'SLEEP' : 'FEED') + '</span> ' +
+      item.text + detail + '</div>' +
+      '<div class="history-right"><div class="history-when">' + when + '</div>' + del + '</div></div>';
+  }).join('');
+}
+
+function getLastWake() {
+  let lastWake = null;
+  data.sleeps.forEach(s => {
+    if (s && s.end && (lastWake === null || s.end > lastWake)) lastWake = s.end;
+  });
+  return lastWake;
+}
+
+// Cancel an active sleep timer started by mistake: discard it without saving a session
+function cancelSleep() {
+  if (!data.currentSleepStart) return;
+  if (!confirm('Cancel this sleep timer? It will be discarded and not saved, so awake time stays as it was.')) return;
+  data.currentSleepStart = null;
+  setSleepEditMsg('');
+  updateAgeAndDefaults();
+  save(); // localStorage + pushSync
+  updateUI();
+}
+
+// Delete one saved sleep session from History
+function deleteSleep(idx) {
+  const s = data.sleeps[idx];
+  if (!s) return;
+  const t = ts => new Date(ts).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  const label = s.end ? (t(s.start) + ' – ' + new Date(s.end).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + ' (' + formatDuration(s.durationMin) + ')') : t(s.start);
+  if (!confirm('Delete this sleep session?\n' + label + '\n\nAwake time and stats will be recalculated.')) return;
+  data.sleeps.splice(idx, 1);
+  updateAgeAndDefaults();
+  save(); // localStorage + pushSync
+  updateUI();
 }
 
 function formatDuration(mins) {
@@ -773,13 +831,14 @@ async function pullSync() {
     const res = await fetch(data.syncUrl);
     const json = await res.json();
     if (json.success && json.data && json.updated > (data.lastSync || 0)) {
-      // Merge carefully — prefer remote if newer
+      // Remote is newer — adopt its full state so cancels, ended sleeps and deletions propagate
       const remote = json.data;
-      if (remote.feeds && remote.feeds.length > data.feeds.length) data.feeds = remote.feeds;
-      if (remote.sleeps && remote.sleeps.length > data.sleeps.length) data.sleeps = remote.sleeps;
-      if (remote.currentSleepStart) data.currentSleepStart = remote.currentSleepStart;
+      if (Array.isArray(remote.feeds)) data.feeds = remote.feeds;
+      if (Array.isArray(remote.sleeps)) data.sleeps = remote.sleeps;
+      if ('currentSleepStart' in remote) data.currentSleepStart = remote.currentSleepStart || null;
       data.lastSync = json.updated;
       normalizeData();
+      localStorage.setItem('babyTrackerData', JSON.stringify(data)); // persist synced state without pushing back
       updateAgeAndDefaults();
       updateUI();
       document.getElementById('syncStatus').textContent = 'Updated from other device';
