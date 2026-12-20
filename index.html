@@ -181,6 +181,65 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
 .nav-btn.active { color: var(--primary); }
 .live-timer { font-variant-numeric: tabular-nums; }
 .sync-status { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 8px; }
+body.is-sleeping #dashboard > .status-grid,
+body.is-sleeping #dashboard > .status-card.awake,
+body.is-sleeping #dashboard > .suggestion { display: none; }
+.status-grid.single { grid-template-columns: 1fr; }
+.actions.single { grid-template-columns: 1fr; }
+.actions.single .btn { padding: 20px 12px; font-size: 1.15rem; }
+.sleep-clock {
+  display: none;
+  background: linear-gradient(160deg, #7b68ee, #5b6fd6);
+  color: white;
+  border-radius: 20px;
+  padding: 22px 16px 18px;
+  margin-bottom: 20px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.sleep-clock.show { display: block; }
+.sleep-clock .clock-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; font-weight: 700; }
+.sleep-clock .clock-display {
+  font-variant-numeric: tabular-nums;
+  font-size: 3.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 4px 0 2px;
+  letter-spacing: 1px;
+}
+.sleep-clock .started-at { font-size: 1rem; font-weight: 600; opacity: 0.95; margin-bottom: 14px; }
+.sleep-clock .edit-box {
+  background: rgba(255,255,255,0.14);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.sleep-clock .edit-title { font-size: 0.85rem; font-weight: 700; opacity: 0.95; margin-bottom: 8px; }
+.quick-adjust { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.quick-adjust button {
+  border: none;
+  border-radius: 12px;
+  padding: 13px 4px;
+  font-size: 1rem;
+  font-weight: 800;
+  font-family: inherit;
+  background: rgba(255,255,255,0.92);
+  color: var(--sleep);
+  cursor: pointer;
+}
+.quick-adjust button:active { transform: scale(0.96); }
+.start-edit-row { display: flex; gap: 8px; align-items: stretch; }
+.start-edit-row input[type="datetime-local"] {
+  flex: 1;
+  min-width: 0;
+  background: white;
+  color: var(--text);
+  border: none;
+  font-weight: 600;
+}
+.start-edit-row .btn { padding: 12px 16px; background: white; color: var(--sleep); }
+.edit-msg { font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; font-weight: 600; }
+.sleep-clock .btn-end { width: 100%; padding: 16px 12px; font-size: 1.15rem; background: white; color: var(--success); margin-bottom: 14px; }
 </style>
 </head>
 <body>
@@ -191,16 +250,11 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
 
 <div class="container">
   <div id="dashboard" class="section active">
-    <div class="status-grid">
+    <div class="status-grid single">
       <div class="status-card sleep">
         <div class="label">Sleep Status</div>
         <div class="value" id="sleepStatus">Awake</div>
         <div class="live-timer" id="sleepTimer">—</div>
-      </div>
-      <div class="status-card feed">
-        <div class="label">Last Feed</div>
-        <div class="value" id="lastFeedAgo">—</div>
-        <div id="lastFeedType">—</div>
       </div>
     </div>
     <div class="status-card awake" style="margin-bottom:16px;">
@@ -209,13 +263,31 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
       <div id="wakeWindowHint">Suggested next sleep: —</div>
     </div>
     <div class="suggestion" id="suggestionBox">
-      <strong>Next Feed:</strong> <span id="nextFeed">—</span><br>
       <strong>SweetSpot (next sleep):</strong> <span id="nextSleep">—</span>
       <div class="sync-status" id="syncStatus">Sync: not configured</div>
     </div>
-    <div class="actions">
-      <button class="btn btn-sleep" id="btnSleep" onclick="toggleSleep()">Start Sleep</button>
-      <button class="btn btn-feed" onclick="openFeedModal()">Log Feed</button>
+    <div class="actions single" id="sleepStartWrap">
+      <button class="btn btn-sleep" id="btnSleep" onclick="toggleSleep()">😴 Start Sleep</button>
+    </div>
+    <div class="sleep-clock" id="sleepClockPanel" aria-live="off">
+      <div class="clock-label">😴 Sleeping</div>
+      <div class="clock-display live-timer" id="liveSleepClock">00:00:00</div>
+      <div class="started-at" id="sleepStartedAt">Started at —</div>
+      <button class="btn btn-end" id="btnEndSleep" onclick="toggleSleep()">☀️ End Sleep</button>
+      <div class="edit-box">
+        <div class="edit-title">Edit start time</div>
+        <div class="quick-adjust">
+          <button type="button" onclick="adjustSleepStart(-15)">−15m</button>
+          <button type="button" onclick="adjustSleepStart(-10)">−10m</button>
+          <button type="button" onclick="adjustSleepStart(-5)">−5m</button>
+          <button type="button" onclick="adjustSleepStart(5)">+5m</button>
+        </div>
+        <div class="start-edit-row">
+          <input type="datetime-local" id="sleepStartInput" aria-label="Sleep start time">
+          <button type="button" class="btn" onclick="applySleepStartInput()">Set</button>
+        </div>
+        <div class="edit-msg" id="sleepEditMsg"></div>
+      </div>
     </div>
     <div class="card">
       <h3 style="margin-bottom:10px;">Quick Stats (Today)</h3>
@@ -263,35 +335,6 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
   </div>
 </div>
 
-<div class="modal" id="feedModal">
-  <div class="modal-content">
-    <h3 style="margin-bottom:14px;">Log Feeding</h3>
-    <div class="form-group">
-      <label>Type</label>
-      <select id="feedType">
-        <option value="breast">Breast (both / unspecified)</option>
-        <option value="breast-left">Breast - Left</option>
-        <option value="breast-right">Breast - Right</option>
-        <option value="bottle-formula">Bottle - Formula</option>
-        <option value="bottle-breast">Bottle - Breast Milk</option>
-        <option value="solids">Solids</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Amount (oz) — optional</label>
-      <input type="number" id="feedAmount" min="0" max="12" step="0.5" placeholder="e.g. 4">
-    </div>
-    <div class="form-group">
-      <label>Notes (optional)</label>
-      <input type="text" id="feedNotes" placeholder="e.g. fussy, good latch">
-    </div>
-    <div style="display:flex; gap:10px;">
-      <button class="btn btn-secondary" style="flex:1;" onclick="closeFeedModal()">Cancel</button>
-      <button class="btn btn-feed" style="flex:1;" onclick="saveFeed()">Save Feed</button>
-    </div>
-  </div>
-</div>
-
 <nav class="nav">
   <button class="nav-btn active" onclick="showSection('dashboard')">🏠 Home</button>
   <button class="nav-btn" onclick="showSection('history')">📋 History</button>
@@ -318,9 +361,17 @@ function load() {
   if (saved) {
     try { Object.assign(data, JSON.parse(saved)); } catch(e) {}
   }
+  normalizeData();
   updateAgeAndDefaults();
   updateUI();
   if (data.syncUrl) pullSync();
+}
+
+function normalizeData() {
+  // Keep feeds preserved for sync compatibility even though feed tracking is hidden
+  if (!Array.isArray(data.feeds)) data.feeds = [];
+  if (!Array.isArray(data.sleeps)) data.sleeps = [];
+  if (data.currentSleepStart) data.currentSleepStart = Number(data.currentSleepStart) || null;
 }
 
 function save() {
@@ -384,15 +435,19 @@ function updateUI() {
   document.getElementById('setWakeWin').value = data.wakeWindow || '';
   document.getElementById('setSyncUrl').value = data.syncUrl || '';
 
-  const sleepBtn = document.getElementById('btnSleep');
+  const panel = document.getElementById('sleepClockPanel');
+  const startWrap = document.getElementById('sleepStartWrap');
   if (data.currentSleepStart) {
     document.getElementById('sleepStatus').textContent = 'Sleeping';
-    sleepBtn.textContent = 'End Sleep';
-    sleepBtn.className = 'btn btn-end';
+    panel.classList.add('show');
+    startWrap.style.display = 'none';
+    document.body.classList.add('is-sleeping');
   } else {
+    document.body.classList.remove('is-sleeping');
     document.getElementById('sleepStatus').textContent = 'Awake';
-    sleepBtn.textContent = 'Start Sleep';
-    sleepBtn.className = 'btn btn-sleep';
+    panel.classList.remove('show');
+    startWrap.style.display = '';
+    setSleepEditMsg('');
   }
 
   updateTimers();
@@ -407,7 +462,7 @@ function updateTimers() {
   const now = Date.now();
   if (data.currentSleepStart) {
     const mins = Math.floor((now - data.currentSleepStart) / 60000);
-    document.getElementById('sleepTimer').textContent = formatDuration(mins) + ' so far';
+    document.getElementById('sleepTimer').textContent = formatDuration(Math.max(0, mins)) + ' so far';
   } else {
     document.getElementById('sleepTimer').textContent = '—';
   }
@@ -422,12 +477,14 @@ function updateTimers() {
     document.getElementById('awakeTimer').textContent = formatDuration(mins);
   } else if (!data.currentSleepStart) {
     document.getElementById('awakeTimer').textContent = 'Just started';
-  } else {
+} else {
     document.getElementById('awakeTimer').textContent = 'Sleeping';
   }
+  updateLiveClock();
 }
 
 function updateLastFeed() {
+  if (!document.getElementById('lastFeedAgo')) return;
   if (data.feeds.length === 0) {
     document.getElementById('lastFeedAgo').textContent = 'None yet';
     document.getElementById('lastFeedType').textContent = '—';
@@ -454,7 +511,8 @@ function updateSuggestions() {
       nextFeedText = 'Due now or overdue';
     }
   }
-  document.getElementById('nextFeed').textContent = nextFeedText;
+  const nextFeedEl = document.getElementById('nextFeed');
+  if (nextFeedEl) nextFeedEl.textContent = nextFeedText;
 
   let nextSleepText = 'Log sleep to see';
   if (!data.currentSleepStart) {
@@ -484,8 +542,7 @@ function updateTodayStats() {
   const totalSleepMin = todaySleeps.reduce((sum, s) => sum + (s.durationMin || 0), 0);
   document.getElementById('todayStats').innerHTML = `
     <div>😴 Sleep: ${formatDuration(totalSleepMin)} (${todaySleeps.length} sessions)</div>
-    <div>🍼 Feeds: ${todayFeeds.length}</div>
-    <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">Age ~${data.ageMonths || '?'} mo • Feed avg ${data.feedInterval}m • Wake ${data.wakeWindow}m</div>
+    <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">Age ~${data.ageMonths || '?'} mo • Wake window ${data.wakeWindow}m</div>
   `;
 }
 
@@ -536,33 +593,126 @@ function toggleSleep() {
   } else {
     data.currentSleepStart = now;
   }
+  setSleepEditMsg('');
   updateAgeAndDefaults();
   save();
   updateUI();
 }
 
-function openFeedModal() {
-  document.getElementById('feedModal').classList.add('show');
-  document.getElementById('feedAmount').value = '';
-  document.getElementById('feedNotes').value = '';
+// ---------- Live sleep clock & start-time editing ----------
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function formatClock(ms) {
+  let s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  s = s % 60;
+  return pad2(h) + ':' + pad2(m) + ':' + pad2(s);
 }
-function closeFeedModal() {
-  document.getElementById('feedModal').classList.remove('show');
+
+function formatStartedAt(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'Started at ' + time;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Started at ' + time + ' yesterday';
+  return 'Started at ' + d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
-function saveFeed() {
-  const type = document.getElementById('feedType').value;
-  const amount = parseFloat(document.getElementById('feedAmount').value) || null;
-  const notes = document.getElementById('feedNotes').value.trim();
-  data.feeds.push({
-    time: Date.now(),
-    type,
-    amount,
-    notes
-  });
-  updateAgeAndDefaults();
-  save();
-  closeFeedModal();
+
+function toDatetimeLocalValue(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+function setSleepEditMsg(text, isError) {
+  const el = document.getElementById('sleepEditMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.color = isError ? '#ffe08a' : 'white';
+}
+
+function syncSleepStartInput(force) {
+  const input = document.getElementById('sleepStartInput');
+  if (!input || !data.currentSleepStart) return;
+  if (!force && document.activeElement === input) return; // don't clobber while editing
+  const v = toDatetimeLocalValue(data.currentSleepStart);
+  if (input.value !== v) input.value = v;
+}
+
+function updateLiveClock() {
+  if (!data.currentSleepStart) return;
+  const clock = document.getElementById('liveSleepClock');
+  if (!clock) return;
+  clock.textContent = formatClock(Date.now() - data.currentSleepStart);
+  document.getElementById('sleepStartedAt').textContent = formatStartedAt(data.currentSleepStart);
+  syncSleepStartInput(false);
+}
+
+// Apply a new start time: never allow the future
+function setSleepStart(ts, note) {
+  if (!data.currentSleepStart) return false;
+  if (!ts || isNaN(ts)) {
+    setSleepEditMsg('Please pick a valid start time.', true);
+    syncSleepStartInput(true);
+    return false;
+  }
+  if (ts > Date.now() + 1000) {
+    setSleepEditMsg("Start time can't be in the future.", true);
+    syncSleepStartInput(true);
+    return false;
+  }
+  data.currentSleepStart = Math.min(ts, Date.now());
+  save(); // writes localStorage and pushes to Google Sheets sync
   updateUI();
+  syncSleepStartInput(true);
+  setSleepEditMsg(note || ('Start time updated to ' + new Date(data.currentSleepStart).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+  return true;
+}
+
+function adjustSleepStart(deltaMin) {
+  if (!data.currentSleepStart) return;
+  const target = data.currentSleepStart + deltaMin * 60000;
+  if (target > Date.now()) {
+    setSleepEditMsg("Start time can't be in the future.", true);
+    return;
+  }
+  setSleepStart(target, (deltaMin < 0 ? 'Moved start ' + (-deltaMin) + ' min earlier' : 'Moved start ' + deltaMin + ' min later'));
+}
+
+// Resolve a wall-clock HH:MM to a timestamp, handling crossing midnight
+function resolveClockTime(hours, minutes, nowMs) {
+  const now = new Date(nowMs || Date.now());
+  const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
+  // If that time today is in the future (e.g. 11:55 PM entered at 12:05 AM), it's from the previous evening
+  if (cand.getTime() > now.getTime() + 60000) cand.setDate(cand.getDate() - 1);
+  return cand.getTime();
+}
+
+function applySleepStartInput() {
+  const input = document.getElementById('sleepStartInput');
+  const val = (input.value || '').trim();
+  if (!val) { setSleepEditMsg('Please pick a start time.', true); return; }
+  let ts;
+  const m = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  const t = val.match(/^(\d{2}):(\d{2})/);
+  if (m) {
+    ts = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0, 0).getTime();
+    // If the chosen date/time lands in the future but the same clock time yesterday would not
+    // (e.g. date left on today while picking 11:55 PM after midnight), roll back a day.
+    // Midnight crossing: e.g. at 12:05 AM the date still shows today and 11:55 PM is picked.
+    // Only roll back a day if the previous-day time is in the past AND closer to now than the future time.
+    const nowMs = Date.now();
+    if (ts > nowMs + 60000) {
+      const alt = new Date(+m[1], +m[2] - 1, +m[3] - 1, +m[4], +m[5], 0, 0).getTime();
+      if (alt <= nowMs && (nowMs - alt) < (ts - nowMs)) ts = alt;
+    }
+  } else if (t) {
+    ts = resolveClockTime(+t[1], +t[2]);
+  } else {
+    ts = new Date(val).getTime();
+  }
+  setSleepStart(ts);
 }
 
 function saveSettings() {
@@ -629,6 +779,7 @@ async function pullSync() {
       if (remote.sleeps && remote.sleeps.length > data.sleeps.length) data.sleeps = remote.sleeps;
       if (remote.currentSleepStart) data.currentSleepStart = remote.currentSleepStart;
       data.lastSync = json.updated;
+      normalizeData();
       updateAgeAndDefaults();
       updateUI();
       document.getElementById('syncStatus').textContent = 'Updated from other device';
@@ -670,6 +821,20 @@ function checkNotifications() {
     }
   }
 }
+
+// Live ticking clock (every second while sleeping)
+setInterval(() => {
+  if (data.currentSleepStart) updateLiveClock();
+}, 1000);
+
+// Refresh immediately when the app is reopened / brought back to the foreground
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    updateUI();
+    if (data.syncUrl) pullSync();
+  }
+});
+window.addEventListener('pageshow', () => { updateUI(); });
 
 // Periodic updates and sync
 setInterval(() => {
