@@ -349,6 +349,10 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
         <label>Typical Wake Window (minutes) — auto or override</label>
         <input type="number" id="setWakeWin" min="30" max="240" step="15" placeholder="90">
       </div>
+      <div class="input-group">
+        <label>Notify Before Next Nap (min)</label>
+        <input type="number" id="setNotifyLead" min="1" max="120" value="15" placeholder="15">
+      </div>
       <div class="form-group">
         <label>Sync URL (Apps Script web app URL)</label>
         <input type="url" id="setSyncUrl" placeholder="https://script.google.com/macros/s/.../exec">
@@ -375,6 +379,7 @@ let data = {
   birthdate: '',
   feedInterval: 180,
   wakeWindow: 90,
+  notifyLeadMin: 15,
   sleeps: [],
   feeds: [],
   currentSleepStart: null,
@@ -472,6 +477,8 @@ function updateUI() {
   document.getElementById('setBirthdate').value = data.birthdate || '';
   document.getElementById('setFeedInt').value = data.feedInterval || '';
   document.getElementById('setWakeWin').value = data.wakeWindow || '';
+  const nlEl = document.getElementById('setNotifyLead');
+  if (nlEl) nlEl.value = (data.notifyLeadMin || 15);
   document.getElementById('setSyncUrl').value = data.syncUrl || '';
 
   const panel = document.getElementById('sleepClockPanel');
@@ -793,6 +800,8 @@ async function saveSettings() {
   const ww = parseInt(document.getElementById('setWakeWin').value);
   if (fi) data.feedInterval = fi;
   if (ww) data.wakeWindow = ww;
+  const nl = parseInt(document.getElementById('setNotifyLead')?.value);
+  if (nl && nl > 0) data.notifyLeadMin = nl;
   data.syncUrl = document.getElementById('setSyncUrl').value.trim();
   updateAgeAndDefaults();
 
@@ -880,6 +889,7 @@ async function pullSync(force) {
       if (remote.name) data.name = remote.name;
       if ('birthdate' in remote && remote.birthdate) data.birthdate = remote.birthdate;
       if (remote.wakeWindow) data.wakeWindow = remote.wakeWindow;
+      if (remote.notifyLeadMin) data.notifyLeadMin = remote.notifyLeadMin;
       if (remote.feedInterval) data.feedInterval = remote.feedInterval;
       if (Array.isArray(remote.feeds)) data.feeds = remote.feeds;
       if (Array.isArray(remote.sleeps)) data.sleeps = remote.sleeps;
@@ -911,23 +921,21 @@ function requestNotifications() {
 }
 
 function checkNotifications() {
+  if (typeof Notification === 'undefined') return;
+  if (Notification.permission === 'granted') notificationPermission = 'granted';
   if (notificationPermission !== 'granted') return;
   const now = Date.now();
-  // Simple check for upcoming events (within 5 min)
-  if (data.feeds.length > 0) {
-    const nextFeed = data.feeds[data.feeds.length-1].time + data.feedInterval * 60000;
-    if (nextFeed - now < 5 * 60000 && nextFeed - now > 0 && !localStorage.getItem('notifiedFeed' + nextFeed)) {
-      new Notification('Feeding time soon', { body: data.name + ' may be ready to eat', icon: '/favicon.ico' });
-      localStorage.setItem('notifiedFeed' + nextFeed, '1');
-    }
-  }
+  const leadMin = Number(data.notifyLeadMin) || 15;
   if (!data.currentSleepStart && data.sleeps.length > 0) {
-    const last = data.sleeps[data.sleeps.length-1];
-    if (last.end) {
-      const nextSleep = last.end + data.wakeWindow * 60000;
-      if (nextSleep - now < 5 * 60000 && nextSleep - now > 0 && !localStorage.getItem('notifiedSleep' + nextSleep)) {
-        new Notification('Nap time soon', { body: data.name + ' may be ready for sleep', icon: '/favicon.ico' });
-        localStorage.setItem('notifiedSleep' + nextSleep, '1');
+    const latestEnd = data.sleeps.reduce((max, s) => (s && s.end && s.end > max ? s.end : max), 0);
+    if (latestEnd) {
+      const nextSleep = latestEnd + (data.wakeWindow || 90) * 60000;
+      const key = 'notifiedSleep_' + nextSleep + '_' + leadMin;
+      if (nextSleep - now <= leadMin * 60000 && nextSleep - now > 0 && !localStorage.getItem(key)) {
+        new Notification('Nap time in ~' + Math.max(1, Math.round((nextSleep - now) / 60000)) + ' min', {
+          body: (data.name || 'Selah') + ' may be ready for sleep soon'
+        });
+        localStorage.setItem(key, '1');
       }
     }
   }
