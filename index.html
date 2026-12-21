@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#5b9bd5">
+<meta name="theme-color" content="#6b7f55">
 <title>Selah Bug</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Selah Bug">
@@ -32,9 +32,9 @@
 :root {
   --bg: #f8f5f2;
   --card: #ffffff;
-  --primary: #5b9bd5;
-  --primary-dark: #3d7ab5;
-  --sleep: #7b68ee;
+  --primary: #6b7f55;
+  --primary-dark: #556b4a;
+  --sleep: #5f7d4f;
   --feed: #ff8c69;
   --awake: #4ecdc4;
   --text: #2c3e50;
@@ -51,7 +51,7 @@ body {
   padding-bottom: 80px;
 }
 header {
-  background: linear-gradient(135deg, #5b9bd5, #7b68ee);
+  background: linear-gradient(135deg, #7d8f69, #5f7d4f);
   color: white;
   padding: 20px 16px 16px;
   text-align: center;
@@ -189,7 +189,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .actions.single .btn { padding: 20px 12px; font-size: 1.15rem; }
 .sleep-clock {
   display: none;
-  background: linear-gradient(160deg, #7b68ee, #5b6fd6);
+  background: linear-gradient(160deg, #5f7d4f, #556b4a);
   color: white;
   border-radius: 20px;
   padding: 22px 16px 18px;
@@ -228,7 +228,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   cursor: pointer;
 }
 .quick-adjust button:active { transform: scale(0.96); }
-.start-edit-row { display: flex; gap: 8px; align-items: stretch; }
+.start-edit-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
 .start-edit-row input[type="datetime-local"] {
   flex: 1;
   min-width: 0;
@@ -251,7 +251,10 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   border: 2px solid rgba(255,255,255,0.8);
 }
 .history-item .history-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.history-item .history-when { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.history-item .history-when { font-size: 0.8rem; color: var(--muted); text-align: right; white-space: nowrap; }
+.history-item > div:first-child { flex: 1; min-width: 0; padding-right: 6px; }
+.history-item .history-right { flex-direction: column; align-items: flex-end; gap: 6px; }
+.history-actions { display: flex; gap: 6px; }
 .btn-delete-sleep {
   border: none;
   background: #fdecea;
@@ -266,6 +269,49 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   cursor: pointer;
 }
 .btn-delete-sleep:active { transform: scale(0.95); }
+
+.edit-link-row { text-align: center; margin-top: 2px; }
+.edit-link {
+  background: none;
+  border: none;
+  color: white;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 14px;
+  cursor: pointer;
+  opacity: 0.95;
+}
+.start-edit-row[hidden] { display: none; }
+.start-edit-row input[type="datetime-local"] { flex: 1 0 100%; width: 100%; font-size: 1rem; padding: 10px 12px; }
+.start-edit-row .btn { flex: 1; }
+.start-edit-row .btn-edit-cancel { background: transparent; color: white; border: 2px solid rgba(255,255,255,0.8); padding: 10px 12px; }
+.btn-edit-sleep {
+  border: none;
+  background: #e8efe3;
+  color: #4f6b45;
+  border-radius: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 1.1rem;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-edit-sleep:active { transform: scale(0.95); }
+.history-edit {
+  background: #f3f6f0;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 4px 0 12px;
+}
+.history-edit .edit-actions { display: flex; gap: 10px; margin-top: 4px; }
+.history-edit .edit-actions .btn { flex: 1; padding: 12px; }
+.history-edit .btn-save { background: var(--sleep); color: white; }
+.history-edit-msg { color: #c0392b; font-size: 0.85rem; font-weight: 700; min-height: 1.1em; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -308,9 +354,13 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
           <button type="button" onclick="adjustSleepStart(-5)">−5m</button>
           <button type="button" onclick="adjustSleepStart(5)">+5m</button>
         </div>
-        <div class="start-edit-row">
+        <div class="edit-link-row" id="startEditLinkRow">
+          <button type="button" class="edit-link" id="btnShowStartEdit" onclick="openStartEditor()">Edit</button>
+        </div>
+        <div class="start-edit-row" id="startEditRow" hidden>
           <input type="datetime-local" id="sleepStartInput" aria-label="Sleep start time">
-          <button type="button" class="btn" onclick="applySleepStartInput()">Set</button>
+          <button type="button" class="btn" id="btnSetStart" onclick="applySleepStartInput()">Set</button>
+          <button type="button" class="btn btn-edit-cancel" id="btnCancelStartEdit" onclick="closeStartEditor()">Cancel</button>
         </div>
         <div class="edit-msg" id="sleepEditMsg"></div>
       </div>
@@ -363,6 +413,25 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
       <p style="font-size:0.85rem; color:var(--muted); margin-top:12px;">
         Birthdate drives age-based defaults. Adaptive averages from recent logs are used when available. Sync updates when the app is open. Add to Home Screen for best iPhone experience.
       </p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyEditModal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:14px;">Edit sleep session</h3>
+    <div class="form-group">
+      <label for="histEditStart">Fell asleep</label>
+      <input type="datetime-local" id="histEditStart">
+    </div>
+    <div class="form-group">
+      <label for="histEditEnd">Woke up</label>
+      <input type="datetime-local" id="histEditEnd">
+    </div>
+    <div class="history-edit-msg" id="histEditMsg"></div>
+    <div style="display:flex; gap:10px; margin-top:8px;">
+      <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeHistoryEdit()">Cancel</button>
+      <button type="button" class="btn btn-sleep" style="flex:1;" onclick="saveHistoryEdit()">Save</button>
     </div>
   </div>
 </div>
@@ -585,6 +654,8 @@ function updateTodayStats() {
   `;
 }
 
+let historyEditIdx = null;
+
 function renderHistory() {
   const list = document.getElementById('historyList');
   const all = [];
@@ -609,12 +680,13 @@ function renderHistory() {
     if (item.type === 'sleep') {
       const s = data.sleeps[item.idx];
       detail = '<div style="font-size:0.8rem; color:var(--muted);">' + tOnly(s.start) + ' – ' + tOnly(s.end) + '</div>';
-      del = '<button type="button" class="btn-delete-sleep" aria-label="Delete this sleep session" title="Delete this sleep session" onclick="deleteSleep(' + item.idx + ')">🗑️</button>';
+      del = '<button type="button" class="btn-edit-sleep" aria-label="Edit this sleep session" title="Edit this sleep session" onclick="openHistoryEdit(' + item.idx + ')">✏️</button>' +
+        '<button type="button" class="btn-delete-sleep" aria-label="Delete this sleep session" title="Delete this sleep session" onclick="deleteSleep(' + item.idx + ')">🗑️</button>';
     }
     return '<div class="history-item"><div>' +
       '<span class="badge badge-' + item.type + '">' + (item.type === 'sleep' ? 'SLEEP' : 'FEED') + '</span> ' +
       item.text + detail + '</div>' +
-      '<div class="history-right"><div class="history-when">' + when + '</div>' + del + '</div></div>';
+      '<div class="history-right"><div class="history-when">' + when + '</div>' + (del ? '<div class="history-actions">' + del + '</div>' : '') + '</div></div>';
   }).join('');
 }
 
@@ -632,6 +704,7 @@ function cancelSleep() {
   if (!confirm('Cancel this sleep timer? It will be discarded and not saved, so awake time stays as it was.')) return;
   data.currentSleepStart = null;
   setSleepEditMsg('');
+  closeStartEditor(true);
   updateAgeAndDefaults();
   save(); // localStorage + pushSync
   updateUI();
@@ -671,6 +744,7 @@ function toggleSleep() {
     data.currentSleepStart = now;
   }
   setSleepEditMsg('');
+  closeStartEditor(true);
   updateAgeAndDefaults();
   save();
   updateUI();
@@ -712,7 +786,10 @@ function setSleepEditMsg(text, isError) {
 function syncSleepStartInput(force) {
   const input = document.getElementById('sleepStartInput');
   if (!input || !data.currentSleepStart) return;
-  if (!force && document.activeElement === input) return; // don't clobber while editing
+  // Never overwrite while the exact-time editor is open (mobile pickers blur the input,
+  // so the old focus check let the 1-second tick reset the chosen time)
+  if (startEditorOpen) return;
+  if (!force && document.activeElement === input) return;
   const v = toDatetimeLocalValue(data.currentSleepStart);
   if (input.value !== v) input.value = v;
 }
@@ -724,6 +801,27 @@ function updateLiveClock() {
   clock.textContent = formatClock(Date.now() - data.currentSleepStart);
   document.getElementById('sleepStartedAt').textContent = formatStartedAt(data.currentSleepStart);
   syncSleepStartInput(false);
+}
+
+let startEditorOpen = false;
+
+function openStartEditor() {
+  const input = document.getElementById('sleepStartInput');
+  if (!data.currentSleepStart || !input) return;
+  startEditorOpen = true;
+  input.value = toDatetimeLocalValue(data.currentSleepStart); // prefill once
+  document.getElementById('startEditRow').hidden = false;
+  document.getElementById('startEditLinkRow').style.display = 'none';
+  setSleepEditMsg('');
+}
+
+function closeStartEditor(silent) {
+  startEditorOpen = false;
+  const row = document.getElementById('startEditRow');
+  const link = document.getElementById('startEditLinkRow');
+  if (row) row.hidden = true;
+  if (link) link.style.display = '';
+  if (silent !== true) setSleepEditMsg('');
 }
 
 // Apply a new start time: never allow the future
@@ -789,7 +887,51 @@ function applySleepStartInput() {
   } else {
     ts = new Date(val).getTime();
   }
-  setSleepStart(ts);
+  if (setSleepStart(ts)) closeStartEditor(true);
+}
+
+// ---------- History: edit a saved sleep session ----------
+function parseLocalDatetime(val) {
+  const m = String(val || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return NaN;
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0, 0).getTime();
+}
+
+function openHistoryEdit(idx) {
+  const s = data.sleeps[idx];
+  if (!s || !s.end) return;
+  historyEditIdx = idx;
+  document.getElementById('histEditStart').value = toDatetimeLocalValue(s.start);
+  document.getElementById('histEditEnd').value = toDatetimeLocalValue(s.end);
+  document.getElementById('histEditMsg').textContent = '';
+  document.getElementById('historyEditModal').classList.add('show');
+}
+
+function closeHistoryEdit() {
+  historyEditIdx = null;
+  document.getElementById('historyEditModal').classList.remove('show');
+  document.getElementById('histEditMsg').textContent = '';
+}
+
+function saveHistoryEdit() {
+  const msg = document.getElementById('histEditMsg');
+  const idx = historyEditIdx;
+  const s = (idx === null) ? null : data.sleeps[idx];
+  if (!s) { closeHistoryEdit(); return; }
+  const start = parseLocalDatetime(document.getElementById('histEditStart').value);
+  const end = parseLocalDatetime(document.getElementById('histEditEnd').value);
+  if (isNaN(start) || isNaN(end)) { msg.textContent = 'Please enter a valid start and end time.'; return; }
+  const now = Date.now();
+  if (start > now + 60000 || end > now + 60000) { msg.textContent = "Times can't be in the future."; return; }
+  if (end <= start) { msg.textContent = 'Wake-up time must be after the fell-asleep time.'; return; }
+  s.start = start;
+  s.end = end;
+  s.durationMin = Math.round((end - start) / 60000);
+  data.sleeps.sort((a, b) => (a.start || 0) - (b.start || 0));
+  closeHistoryEdit();
+  updateAgeAndDefaults();
+  save(); // localStorage + pushSync
+  updateUI();
 }
 
 async function saveSettings() {

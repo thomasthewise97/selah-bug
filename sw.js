@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selah-bug-v5';
+const CACHE_NAME = 'selah-bug-v6';
 const APP_SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
