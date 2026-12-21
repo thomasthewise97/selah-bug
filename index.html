@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#6b7f55">
+<meta name="theme-color" content="#a86f78">
 <title>Selah Bug</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Selah Bug">
@@ -32,9 +32,9 @@
 :root {
   --bg: #f8f5f2;
   --card: #ffffff;
-  --primary: #6b7f55;
-  --primary-dark: #556b4a;
-  --sleep: #5f7d4f;
+  --primary: #a86f78;
+  --primary-dark: #8d5760;
+  --sleep: #9b646d;
   --feed: #ff8c69;
   --awake: #4ecdc4;
   --text: #2c3e50;
@@ -51,7 +51,7 @@ body {
   padding-bottom: 80px;
 }
 header {
-  background: linear-gradient(135deg, #7d8f69, #5f7d4f);
+  background: linear-gradient(135deg, #c08b92, #9b646d);
   color: white;
   padding: 20px 16px 16px;
   text-align: center;
@@ -189,7 +189,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .actions.single .btn { padding: 20px 12px; font-size: 1.15rem; }
 .sleep-clock {
   display: none;
-  background: linear-gradient(160deg, #5f7d4f, #556b4a);
+  background: linear-gradient(160deg, #b47b84, #8d5760);
   color: white;
   border-radius: 20px;
   padding: 22px 16px 18px;
@@ -290,8 +290,8 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .start-edit-row .btn-edit-cancel { background: transparent; color: white; border: 2px solid rgba(255,255,255,0.8); padding: 10px 12px; }
 .btn-edit-sleep {
   border: none;
-  background: #e8efe3;
-  color: #4f6b45;
+  background: #f6e6e8;
+  color: #8a4f59;
   border-radius: 10px;
   min-width: 44px;
   min-height: 44px;
@@ -303,7 +303,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 }
 .btn-edit-sleep:active { transform: scale(0.95); }
 .history-edit {
-  background: #f3f6f0;
+  background: #faf1f2;
   border-radius: 12px;
   padding: 12px;
   margin: 4px 0 12px;
@@ -333,6 +333,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
       <div class="label">Awake Time</div>
       <div class="value live-timer" id="awakeTimer">0m</div>
       <div id="wakeWindowHint">Suggested next sleep: —</div>
+      <div id="wakeWindowModeLine" style="font-size:0.8rem; color:var(--muted); margin-top:2px;"></div>
     </div>
     <div class="suggestion" id="suggestionBox">
       <strong>SweetSpot (next sleep):</strong> <span id="nextSleep">—</span>
@@ -396,9 +397,17 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
         <input type="number" id="setFeedInt" min="60" max="360" step="15" placeholder="180">
       </div>
       <div class="form-group">
-        <label>Typical Wake Window (minutes) — auto or override</label>
-        <input type="number" id="setWakeWin" min="30" max="240" step="15" placeholder="90">
+        <label>Wake Window Prediction</label>
+        <select id="setWakeMode" onchange="toggleWakeModeInput()">
+          <option value="auto">Auto (recommended) — age + last 5 days</option>
+          <option value="manual">Manual — use my wake window</option>
+        </select>
       </div>
+      <div class="form-group" id="wakeWinManualGroup">
+        <label>Manual Wake Window (minutes)</label>
+        <input type="number" id="setWakeWin" min="15" max="480" step="5" placeholder="90">
+      </div>
+      <p id="wakeModeHint" style="font-size:0.85rem; color:var(--muted); margin:-6px 0 14px;"></p>
       <div class="input-group">
         <label>Notify Before Next Nap (min)</label>
         <input type="number" id="setNotifyLead" min="1" max="120" value="15" placeholder="15">
@@ -448,6 +457,8 @@ let data = {
   birthdate: '',
   feedInterval: 180,
   wakeWindow: 90,
+  wakeWindowMode: 'auto',
+  manualWakeWindow: null,
   notifyLeadMin: 15,
   sleeps: [],
   feeds: [],
@@ -478,6 +489,19 @@ function load() {
   updateAgeAndDefaults();
   updateUI();
   if (data.syncUrl) pullSync();
+  syncWakeWindowIfChanged();
+}
+
+// If the effective wake window changed (new logs, time of day, new day), persist and push it
+// so the Apps Script ntfy alert stays aligned with the nap time shown in the app.
+function syncWakeWindowIfChanged() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('babyTrackerData') || '{}');
+    if (saved.wakeWindow !== data.wakeWindow) {
+      localStorage.setItem('babyTrackerData', JSON.stringify(data));
+      if (data.syncUrl) pushSync();
+    }
+  } catch(e) {}
 }
 
 function normalizeData() {
@@ -485,6 +509,7 @@ function normalizeData() {
   if (!Array.isArray(data.feeds)) data.feeds = [];
   if (!Array.isArray(data.sleeps)) data.sleeps = [];
   if (data.currentSleepStart) data.currentSleepStart = Number(data.currentSleepStart) || null;
+  if (data.wakeWindowMode !== 'manual') data.wakeWindowMode = 'auto';
 }
 
 function save() {
@@ -492,14 +517,115 @@ function save() {
   if (data.syncUrl) pushSync();
 }
 
-function updateAgeAndDefaults() {
-  if (!data.birthdate) return;
-  const birth = new Date(data.birthdate);
-  const now = new Date();
-  const months = (now - birth) / (1000 * 60 * 60 * 24 * 30.44);
-  data.ageMonths = Math.max(0, Math.round(months * 10) / 10);
+// ---------- SweetSpot-style wake window prediction ----------
+// Age brackets: wake windows in minutes { min, def, max }, upTo = age in months (exclusive)
+const WAKE_BRACKETS = [
+  { upTo: 1,        min: 35,  def: 50,  max: 70  },
+  { upTo: 2,        min: 45,  def: 65,  max: 90  },
+  { upTo: 3,        min: 60,  def: 85,  max: 105 },
+  { upTo: 4,        min: 75,  def: 95,  max: 120 },
+  { upTo: 5,        min: 90,  def: 115, max: 135 },
+  { upTo: 7,        min: 105, def: 135, max: 165 },
+  { upTo: 10,       min: 135, def: 165, max: 210 },
+  { upTo: 14,       min: 180, def: 210, max: 270 },
+  { upTo: Infinity, min: 240, def: 300, max: 360 }
+];
 
-  // Adaptive from recent data (last 5 completed)
+function getAgeMonths(atMs) {
+  if (!data.birthdate) return null;
+  const m = String(data.birthdate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const birth = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(data.birthdate);
+  const months = ((atMs || Date.now()) - birth.getTime()) / (1000 * 60 * 60 * 24 * 30.4375);
+  return Math.max(0, months);
+}
+
+function getWakeBracket(atMs) {
+  const age = getAgeMonths(atMs);
+  if (age === null) return { upTo: null, min: 45, def: 90, max: 150 }; // no birthdate yet
+  for (const b of WAKE_BRACKETS) if (age < b.upTo) return b;
+  return WAKE_BRACKETS[WAKE_BRACKETS.length - 1];
+}
+
+function median(arr) {
+  const a = arr.slice().sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+}
+
+function clampNum(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+// Valid daytime wake gaps between consecutive sleeps over the last 5 days
+function getRecentWakeGaps(bracket, nowMs) {
+  const now = nowMs || Date.now();
+  const since = now - 5 * 24 * 60 * 60000;
+  const sleeps = data.sleeps.filter(s => s && s.start && s.end).slice().sort((a, b) => a.start - b.start);
+  const gaps = [];
+  for (let i = 1; i < sleeps.length; i++) {
+    const wakeAt = sleeps[i - 1].end;       // baby woke up
+    const nextStart = sleeps[i].start;      // baby fell asleep again
+    if (wakeAt < since) continue;           // only last 5 days
+    const gap = (nextStart - wakeAt) / 60000;
+    if (gap < 15) continue;                          // bogus / too short
+    if (gap > bracket.max * 1.75) continue;          // outlier / missed log
+    const hr = new Date(wakeAt).getHours();
+    if (hr >= 19 || hr < 6) continue;                // woke during the night (night waking)
+    gaps.push({ gap, wakeAt });
+  }
+  return gaps;
+}
+
+// Base (midday) wake window before time-of-day adjustment
+function computeBaseWakeWindow(nowMs) {
+  const bracket = getWakeBracket(nowMs);
+  if (data.wakeWindowMode === 'manual' && Number(data.manualWakeWindow) > 0) {
+    return { base: Number(data.manualWakeWindow), mode: 'manual', gaps: 0, bracket };
+  }
+  const gaps = getRecentWakeGaps(bracket, nowMs);
+  if (!gaps.length) return { base: bracket.def, mode: 'auto', gaps: 0, bracket };
+  // Trim extreme outliers relative to the median (only when enough data)
+  let vals = gaps.map(g => g.gap);
+  if (vals.length >= 4) {
+    const med = median(vals);
+    const trimmed = vals.filter(v => v >= med * 0.6 && v <= med * 1.5);
+    if (trimmed.length) vals = trimmed;
+  }
+  // Clamp each gap into the age bracket before averaging
+  vals = vals.map(v => clampNum(v, bracket.min, bracket.max));
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  // Blend from age default toward the personal average as data accumulates (full weight at 8+ gaps)
+  const w = Math.min(1, gaps.length / 8);
+  const base = bracket.def + w * (avg - bracket.def);
+  return { base: clampNum(base, bracket.min, bracket.max), mode: 'auto', gaps: gaps.length, bracket };
+}
+
+// Time-of-day factor from when the baby last woke up
+function timeOfDayFactor(wakeMs) {
+  if (!wakeMs) return 1;
+  const d = new Date(wakeMs);
+  const hr = d.getHours() + d.getMinutes() / 60;
+  if (hr < 10) return 0.90;
+  if (hr < 15) return 1.00;
+  return 1.10;
+}
+
+// Effective wake window for the current awake stretch (used by the UI and ntfy alerts)
+function computeEffectiveWakeWindow(nowMs) {
+  const r = computeBaseWakeWindow(nowMs);
+  if (r.mode === 'manual') {
+    return { value: Math.round(r.base), mode: 'manual', gaps: 0, bracket: r.bracket, factor: 1 };
+  }
+  const lastWake = getLastWake();
+  const factor = timeOfDayFactor(lastWake);
+  let v = Math.round((r.base * factor) / 5) * 5;
+  v = clampNum(v, r.bracket.min, r.bracket.max);
+  return { value: v, mode: 'auto', gaps: r.gaps, bracket: r.bracket, factor };
+}
+
+function updateAgeAndDefaults() {
+  const age = getAgeMonths();
+  if (age !== null) data.ageMonths = Math.max(0, Math.round(age * 10) / 10);
+
+  // Adaptive feed interval from recent feeds (unchanged)
   const recentFeeds = data.feeds.slice(-6);
   if (recentFeeds.length >= 2) {
     const intervals = [];
@@ -509,35 +635,13 @@ function updateAgeAndDefaults() {
     const avg = intervals.reduce((a,b)=>a+b,0) / intervals.length;
     if (avg > 60 && avg < 360) data.feedInterval = Math.round(avg / 15) * 15;
   }
+  if (!data.feedInterval || data.feedInterval < 60) data.feedInterval = 180;
 
-  const recentSleeps = data.sleeps.filter(s => s.end).slice(-5);
-  if (recentSleeps.length >= 2) {
-    // Simple wake window from time between sleeps
-    const gaps = [];
-    for (let i = 1; i < recentSleeps.length; i++) {
-      const gap = (recentSleeps[i].start - recentSleeps[i-1].end) / 60000;
-      if (gap > 20 && gap < 300) gaps.push(gap);
-    }
-    if (gaps.length) {
-      const avg = gaps.reduce((a,b)=>a+b,0) / gaps.length;
-      data.wakeWindow = Math.round(avg / 15) * 15;
-    }
-  }
-
-  // Fall back to age defaults if no strong adaptive signal
-  if (!data.feedInterval || data.feedInterval < 60) applyAgeDefaults();
-  if (!data.wakeWindow || data.wakeWindow < 30) applyAgeDefaults();
-}
-
-function applyAgeDefaults() {
-  const age = data.ageMonths || 0;
-  if (age < 1) { data.feedInterval = 150; data.wakeWindow = 60; }
-  else if (age < 2) { data.feedInterval = 150; data.wakeWindow = 75; }
-  else if (age < 4) { data.feedInterval = 180; data.wakeWindow = 90; }
-  else if (age < 6) { data.feedInterval = 180; data.wakeWindow = 120; }
-  else if (age < 9) { data.feedInterval = 210; data.wakeWindow = 150; }
-  else if (age < 12) { data.feedInterval = 240; data.wakeWindow = 180; }
-  else { data.feedInterval = 240; data.wakeWindow = 210; }
+  // data.wakeWindow always holds the effective window for the current awake stretch
+  // (Apps Script ntfy alerts schedule from latestEnd + data.wakeWindow)
+  const eff = computeEffectiveWakeWindow();
+  data.wakeWindow = eff.value;
+  data.wakeWindowInfo = { mode: eff.mode, gaps: eff.gaps, factor: eff.factor };
 }
 
 function updateUI() {
@@ -545,7 +649,10 @@ function updateUI() {
   document.getElementById('setName').value = data.name || '';
   document.getElementById('setBirthdate').value = data.birthdate || '';
   document.getElementById('setFeedInt').value = data.feedInterval || '';
-  document.getElementById('setWakeWin').value = data.wakeWindow || '';
+  document.getElementById('setWakeWin').value = (data.wakeWindowMode === 'manual' && data.manualWakeWindow) ? data.manualWakeWindow : (data.wakeWindow || '');
+  const wmEl = document.getElementById('setWakeMode');
+  if (wmEl) wmEl.value = data.wakeWindowMode === 'manual' ? 'manual' : 'auto';
+  toggleWakeModeInput();
   const nlEl = document.getElementById('setNotifyLead');
   if (nlEl) nlEl.value = (data.notifyLeadMin || 15);
   document.getElementById('setSyncUrl').value = data.syncUrl || '';
@@ -592,6 +699,8 @@ function updateTimers() {
     document.getElementById('awakeTimer').textContent = 'Sleeping';
   }
   updateLiveClock();
+  const ml = document.getElementById('wakeWindowModeLine');
+  if (ml) ml.textContent = 'Wake window: ' + data.wakeWindow + ' min • ' + wakeWindowModeLabel();
 }
 
 function updateLastFeed() {
@@ -650,7 +759,7 @@ function updateTodayStats() {
   const totalSleepMin = todaySleeps.reduce((sum, s) => sum + (s.durationMin || 0), 0);
   document.getElementById('todayStats').innerHTML = `
     <div>😴 Sleep: ${formatDuration(totalSleepMin)} (${todaySleeps.length} sessions)</div>
-    <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">Age ~${data.ageMonths || '?'} mo • Wake window ${data.wakeWindow}m</div>
+    <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">Age ~${data.ageMonths || '?'} mo • Wake window ${data.wakeWindow}m (${wakeWindowModeLabel()})</div>
   `;
 }
 
@@ -688,6 +797,28 @@ function renderHistory() {
       item.text + detail + '</div>' +
       '<div class="history-right"><div class="history-when">' + when + '</div>' + (del ? '<div class="history-actions">' + del + '</div>' : '') + '</div></div>';
   }).join('');
+}
+
+function wakeWindowModeLabel() {
+  const info = data.wakeWindowInfo || {};
+  if (data.wakeWindowMode === 'manual') return 'Manual';
+  if (info.gaps) return 'Auto: age + ' + info.gaps + ' recent wake gap' + (info.gaps === 1 ? '' : 's');
+  return 'Auto: age default';
+}
+
+function toggleWakeModeInput() {
+  const mode = document.getElementById('setWakeMode');
+  const grp = document.getElementById('wakeWinManualGroup');
+  const hint = document.getElementById('wakeModeHint');
+  if (!mode || !grp) return;
+  const manual = mode.value === 'manual';
+  grp.style.display = manual ? '' : 'none';
+  if (hint) {
+    const b = getWakeBracket();
+    hint.textContent = manual
+      ? 'Manual keeps your number until you switch back to Auto.'
+      : 'Auto uses age (typical ' + b.def + ' min, range ' + b.min + '-' + b.max + ') blended with the last 5 days, adjusted for time of day.';
+  }
 }
 
 function getLastWake() {
@@ -939,9 +1070,15 @@ async function saveSettings() {
   data.name = document.getElementById('setName').value.trim() || 'Selah';
   data.birthdate = document.getElementById('setBirthdate').value || '';
   const fi = parseInt(document.getElementById('setFeedInt').value);
-  const ww = parseInt(document.getElementById('setWakeWin').value);
   if (fi) data.feedInterval = fi;
-  if (ww) data.wakeWindow = ww;
+  const wwMode = document.getElementById('setWakeMode') ? document.getElementById('setWakeMode').value : 'auto';
+  const ww = parseInt(document.getElementById('setWakeWin').value);
+  if (wwMode === 'manual' && ww && ww > 0) {
+    data.wakeWindowMode = 'manual';
+    data.manualWakeWindow = ww;
+  } else {
+    data.wakeWindowMode = 'auto';
+  }
   const nl = parseInt(document.getElementById('setNotifyLead')?.value);
   if (nl && nl > 0) data.notifyLeadMin = nl;
   data.syncUrl = document.getElementById('setSyncUrl').value.trim();
@@ -1031,6 +1168,8 @@ async function pullSync(force) {
       if (remote.name) data.name = remote.name;
       if ('birthdate' in remote && remote.birthdate) data.birthdate = remote.birthdate;
       if (remote.wakeWindow) data.wakeWindow = remote.wakeWindow;
+      data.wakeWindowMode = remote.wakeWindowMode === 'manual' ? 'manual' : 'auto';
+      if ('manualWakeWindow' in remote) data.manualWakeWindow = remote.manualWakeWindow || null;
       if (remote.notifyLeadMin) data.notifyLeadMin = remote.notifyLeadMin;
       if (remote.feedInterval) data.feedInterval = remote.feedInterval;
       if (Array.isArray(remote.feeds)) data.feeds = remote.feeds;
@@ -1106,6 +1245,8 @@ setInterval(() => {
     checkNotifications();
   }
   if (data.syncUrl) pullSync();
+  updateAgeAndDefaults();
+  syncWakeWindowIfChanged();
 }, 60000); // every minute
 
 // Init
