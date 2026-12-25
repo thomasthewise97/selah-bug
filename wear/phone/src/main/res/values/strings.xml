@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Selah Bug</string>
+    <string name="sleep_channel_name">Sleep timer</string>
+    <string name="sleep_channel_desc">Live elapsed sleep time while Selah is sleeping</string>
+</resources>
