@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rose">#c08b92</color>
+    <color name="rose_dark">#9b646d</color>
+    <color name="accent">#a86f78</color>
+    <color name="bg">#f8f5f2</color>
+
+    <color name="notif_title">#1C1B1F</color>
+    <color name="notif_subtitle">#5F5A5C</color>
+    <color name="notif_chrono">#1C1B1F</color>
+    <color name="notif_pill_bg">#F6E6E8</color>
+    <color name="notif_pill_stroke">#9B646D</color>
+    <color name="notif_pill_text">#8D5760</color>
+</resources>
