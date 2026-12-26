@@ -8,23 +8,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
@@ -36,7 +43,20 @@ import com.selahbug.wear.SelahViewModel
 @Composable
 fun SelahWearApp(viewModel: SelahViewModel) {
     val ui by viewModel.ui.collectAsState()
-    Scaffold(timeText = { TimeText() }) {
+    val homeListState = rememberScalingLazyListState()
+    val settingsListState = rememberScalingLazyListState()
+    val showHome = !ui.confirmCancel && ui.pendingDeleteStart == null && !ui.showSettings
+    val showSettings = !ui.confirmCancel && ui.pendingDeleteStart == null && ui.showSettings
+
+    Scaffold(
+        timeText = { TimeText() },
+        positionIndicator = {
+            when {
+                showSettings -> PositionIndicator(scalingLazyListState = settingsListState)
+                showHome -> PositionIndicator(scalingLazyListState = homeListState)
+            }
+        }
+    ) {
         when {
             ui.confirmCancel -> ConfirmAlert(
                 title = "Cancel sleep?",
@@ -50,23 +70,43 @@ fun SelahWearApp(viewModel: SelahViewModel) {
                 onConfirm = viewModel::confirmDelete,
                 onCancel = viewModel::dismissDelete
             )
-            ui.showSettings -> SettingsScreen(ui.settingsUrl, viewModel)
-            else -> HomeScreen(viewModel)
+            ui.showSettings -> SettingsScreen(ui.settingsUrl, viewModel, settingsListState)
+            else -> HomeScreen(viewModel, homeListState)
         }
     }
 }
 
 @Composable
-private fun HomeScreen(viewModel: SelahViewModel) {
+private fun rememberRotaryFocusRequester(active: Boolean = true): FocusRequester {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(active) {
+        if (active) focusRequester.requestFocus()
+    }
+    return focusRequester
+}
+
+@Composable
+private fun Modifier.crownScrollable(
+    state: ScalingLazyListState,
+    focusRequester: FocusRequester
+): Modifier = rotaryScrollable(
+    behavior = RotaryScrollableDefaults.behavior(scrollableState = state),
+    focusRequester = focusRequester
+)
+
+@Composable
+private fun HomeScreen(viewModel: SelahViewModel, listState: ScalingLazyListState) {
     val ui by viewModel.ui.collectAsState()
     val state = ui.state
     val sleeping = state.currentSleepStart != null
     val prediction = NapPredictor.predict(state, ui.nowMs)
-    val listState = rememberScalingLazyListState()
     val recent = state.sleeps().filter { it.end != null }.sortedByDescending { it.end }
+    val focusRequester = rememberRotaryFocusRequester()
 
     ScalingLazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .crownScrollable(listState, focusRequester),
         state = listState,
         contentPadding = PaddingValues(top = 28.dp, bottom = 32.dp, start = 10.dp, end = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -179,9 +219,13 @@ private fun HomeScreen(viewModel: SelahViewModel) {
 }
 
 @Composable
-private fun SettingsScreen(url: String, viewModel: SelahViewModel) {
+private fun SettingsScreen(url: String, viewModel: SelahViewModel, listState: ScalingLazyListState) {
+    val focusRequester = rememberRotaryFocusRequester()
     ScalingLazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .crownScrollable(listState, focusRequester),
+        state = listState,
         contentPadding = PaddingValues(top = 32.dp, bottom = 28.dp, start = 12.dp, end = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally

@@ -21,6 +21,9 @@ fun loadSyncUrl(): String {
 fun escapeBuildConfig(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
+fun gradleProp(name: String): String? =
+    (findProperty(name) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "com.selahbug.wear"
     compileSdk = 34
@@ -29,16 +32,32 @@ android {
         applicationId = "com.selahbug.wear"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1"
         buildConfigField("String", "DEFAULT_SYNC_URL", "\"${escapeBuildConfig(loadSyncUrl())}\"")
+    }
+
+    signingConfigs {
+        val keystoreFile = gradleProp("SELAH_KEYSTORE_FILE")
+        if (keystoreFile != null) {
+            create("selah") {
+                storeFile = file(keystoreFile)
+                storePassword = gradleProp("SELAH_KEYSTORE_PASSWORD")
+                keyAlias = gradleProp("SELAH_KEY_ALIAS")
+                keyPassword = gradleProp("SELAH_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (gradleProp("SELAH_KEYSTORE_FILE") != null) {
+                signingConfigs.getByName("selah")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -72,7 +91,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    val wearCompose = "1.3.1"
+    val wearCompose = "1.4.0"
     implementation("androidx.wear.compose:compose-material:$wearCompose")
     implementation("androidx.wear.compose:compose-foundation:$wearCompose")
     implementation("androidx.wear.compose:compose-navigation:$wearCompose")
