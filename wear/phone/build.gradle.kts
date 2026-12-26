@@ -21,6 +21,9 @@ fun loadSyncUrl(): String {
 fun escapeBuildConfig(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
+fun gradleProp(name: String): String? =
+    (findProperty(name) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "com.selahbug.phone"
     compileSdk = 34
@@ -29,15 +32,33 @@ android {
         applicationId = "com.selahbug.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
-        buildConfigField("String", "DEFAULT_SYNC_URL", "\"${escapeBuildConfig(loadSyncUrl())}\"")
+        versionCode = 3
+        versionName = "1.2"
+        val syncUrl = escapeBuildConfig(loadSyncUrl())
+        buildConfigField("String", "DEFAULT_SYNC_URL", "\"$syncUrl\"")
+        buildConfigField("String", "SELAH_SYNC_URL", "\"$syncUrl\"")
+    }
+
+    signingConfigs {
+        val keystoreFile = gradleProp("SELAH_KEYSTORE_FILE")
+        if (keystoreFile != null) {
+            create("selah") {
+                storeFile = file(keystoreFile)
+                storePassword = gradleProp("SELAH_KEYSTORE_PASSWORD")
+                keyAlias = gradleProp("SELAH_KEY_ALIAS")
+                keyPassword = gradleProp("SELAH_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (gradleProp("SELAH_KEYSTORE_FILE") != null) {
+                signingConfigs.getByName("selah")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false

@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.selahbug.phone.timer.SleepTimerService
+import com.selahbug.phone.update.AppUpdater
+import com.selahbug.phone.update.UpdateCheckResult
 import com.selahbug.shared.NapPredictor
 import com.selahbug.shared.SelahState
 import com.selahbug.shared.SleepActions
@@ -27,11 +29,19 @@ data class PhoneUiState(
     val pendingDeleteStart: Long? = null,
     val editingStart: Long? = null,
     val showStartEditor: Boolean = false,
-    val showActiveEditor: Boolean = false
+    val showActiveEditor: Boolean = false,
+    val updateAvailable: Boolean = false,
+    val updateVersion: String = "",
+    val updateMessage: String = "",
+    val updateDismissed: Boolean = false,
+    val checkingUpdate: Boolean = false,
+    val downloadProgress: Float? = null,
+    val pendingApkUrl: String = ""
 )
 
 class PhoneViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as SelahPhoneApp).repository
+    private val updater = AppUpdater(app)
     private val _ui = MutableStateFlow(PhoneUiState(state = repo.state))
     val ui: StateFlow<PhoneUiState> = _ui
 
@@ -43,6 +53,7 @@ class PhoneViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         syncNow()
+        checkForUpdates(force = false)
     }
 
     fun setTab(tab: String) { _ui.update { it.copy(tab = tab) } }
@@ -128,6 +139,33 @@ class PhoneViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun prediction() = NapPredictor.predict(repo.state, _ui.value.nowMs)
+
+    fun checkForUpdates(force: Boolean) {
+        if (!force && !updater.shouldAutoCheck()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(checkingUpdate = true, updateMessage = if (force) "Checking…" else it.updateMessage) }
+            val result = withContext(Dispatchers.IO) { updater.checkLatest() }
+            updater.markChecked()
+            _ui.update {
+                it.copy(
+                    checkingUpdate = false,
+                    updateAvailable = result.status == UpdateCheckResult.Status.AVAILABLE,
+                    updateVersion = result.remoteVersion,
+                    pendingApkUrl = result.apkUrl,
+                    updateMessage = result.message,
+                    updateDismissed = if (result.status == UpdateCheckResult.Status.AVAILABLE) false else it.updateDismissed
+                )
+            }
+        }
+    }
+
+    fun dismissUpdateBanner() { _ui.update { it.copy(updateDismissed = true) } }
+
+    fun updater(): AppUpdater = updater
+
+    fun setDownloadProgress(value: Float?) { _ui.update { it.copy(downloadProgress = value) } }
+
+    fun setUpdateMessage(message: String) { _ui.update { it.copy(updateMessage = message) } }
 
     private fun mutate(block: (SelahState) -> SelahState) {
         viewModelScope.launch {

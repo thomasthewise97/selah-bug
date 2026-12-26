@@ -15,17 +15,15 @@ class PrefsStateStore(context: Context) : StateStore {
         } catch (_: Exception) {
             SelahState()
         }
-        if (state.syncUrl.isBlank()) {
-            val fallback = prefs.getString(KEY_SYNC_URL, "") ?: ""
-            if (fallback.isNotBlank()) state.syncUrl = fallback
-        }
+        state.syncUrl = resolveSyncUrl(state.syncUrl)
         return state
     }
 
     override fun save(state: SelahState, dirty: Boolean) {
+        val url = state.syncUrl.trim()
         prefs.edit()
             .putString(KEY_STATE, state.toJsonString())
-            .putString(KEY_SYNC_URL, state.syncUrl)
+            .putString(KEY_SYNC_URL, url)
             .putBoolean(KEY_DIRTY, dirty)
             .apply()
     }
@@ -44,6 +42,22 @@ class PrefsStateStore(context: Context) : StateStore {
         val arr = JSONArray()
         starts.forEach { arr.put(it) }
         prefs.edit().putString(KEY_DELETED, arr.toString()).apply()
+    }
+
+    fun resolveSyncUrl(stateUrl: String = ""): String {
+        val saved = prefs.getString(KEY_SYNC_URL, "")?.trim().orEmpty()
+        if (saved.isNotBlank()) return saved
+        val fromState = stateUrl.trim()
+        if (fromState.isNotBlank()) {
+            prefs.edit().putString(KEY_SYNC_URL, fromState).apply()
+            return fromState
+        }
+        val baked = BuildConfig.SELAH_SYNC_URL.trim()
+        if (baked.isNotBlank()) {
+            prefs.edit().putString(KEY_SYNC_URL, baked).apply()
+            return baked
+        }
+        return ""
     }
 
     companion object {

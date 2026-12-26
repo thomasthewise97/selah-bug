@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Antennae -->
+    <path
+        android:pathData="M10.15,5.05 C9.05,3.35 7.85,2.45 6.7,2.15"
+        android:strokeWidth="1.35"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M13.85,5.05 C14.95,3.35 16.15,2.45 17.3,2.15"
+        android:strokeWidth="1.35"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- White ladybug silhouette with transparent spots and wing split -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,4.15
+            C13.72,4.15 15.12,5.48 15.12,7.12
+            C15.12,7.62 14.94,8.08 14.64,8.44
+            C17.72,9.28 19.85,12.02 19.85,15.22
+            C19.85,19.18 16.34,22.25 12,22.25
+            C7.66,22.25 4.15,19.18 4.15,15.22
+            C4.15,12.02 6.28,9.28 9.36,8.44
+            C9.06,8.08 8.88,7.62 8.88,7.12
+            C8.88,5.48 10.28,4.15 12,4.15 Z
+            M11.62,9.55 L12.38,9.55 L12.38,21.35 L11.62,21.35 Z
+            M8.55,12.15
+            A1.18,1.18 0 1,0 8.55,14.51
+            A1.18,1.18 0 1,0 8.55,12.15 Z
+            M15.45,12.15
+            A1.18,1.18 0 1,0 15.45,14.51
+            A1.18,1.18 0 1,0 15.45,12.15 Z
+            M8.05,16.05
+            A1.08,1.08 0 1,0 8.05,18.21
+            A1.08,1.08 0 1,0 8.05,16.05 Z
+            M15.95,16.05
+            A1.08,1.08 0 1,0 15.95,18.21
+            A1.08,1.08 0 1,0 15.95,16.05 Z
+            M10.15,18.85
+            A0.82,0.82 0 1,0 10.15,20.49
+            A0.82,0.82 0 1,0 10.15,18.85 Z
+            M13.85,18.85
+            A0.82,0.82 0 1,0 13.85,20.49
+            A0.82,0.82 0 1,0 13.85,18.85 Z" />
+</vector>

@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +50,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.selahbug.phone.BuildConfig
 import com.selahbug.phone.PhoneUiState
 import com.selahbug.phone.PhoneViewModel
 import com.selahbug.shared.SleepSession
 import com.selahbug.shared.SleepType
 import com.selahbug.shared.TimeFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 @Composable
@@ -123,6 +129,9 @@ private fun HomeScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
             }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ui.updateAvailable && !ui.updateDismissed) {
+                UpdateBanner(ui, viewModel)
+            }
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("SLEEP STATUS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -426,7 +435,7 @@ private fun SettingsScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
     var wakeMode by remember(state.wakeWindowMode) { mutableStateOf(state.wakeWindowMode) }
     var manualWake by remember(state.manualWakeWindow) { mutableStateOf((state.manualWakeWindow ?: state.wakeWindow).toString()) }
     var notifyLead by remember(state.notifyLeadMin) { mutableStateOf(state.notifyLeadMin.toString()) }
-    var syncUrl by remember(state.syncUrl) { mutableStateOf(state.syncUrl.ifBlank { com.selahbug.phone.BuildConfig.DEFAULT_SYNC_URL }) }
+    var syncUrl by remember(state.syncUrl) { mutableStateOf(state.syncUrl.ifBlank { BuildConfig.SELAH_SYNC_URL }) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Accent)
@@ -484,6 +493,65 @@ private fun SettingsScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
             Text("Sync Now")
         }
         Text(ui.syncMessage, color = Muted)
+        Text("App version v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
+        OutlinedButton(
+            onClick = { viewModel.checkForUpdates(force = true) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (ui.checkingUpdate) "Checking…" else "Check for updates") }
+        if (ui.updateMessage.isNotBlank()) {
+            Text(ui.updateMessage, color = Muted)
+        }
+        if (ui.updateAvailable) {
+            UpdateBanner(ui, viewModel)
+        }
         Spacer(Modifier.width(1.dp))
+    }
+}
+
+@Composable
+private fun UpdateBanner(ui: PhoneUiState, viewModel: PhoneViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E7)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Update available (v${ui.updateVersion})", fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
+            ui.downloadProgress?.let { progress ->
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Text("${(progress * 100).toInt()}%", color = Muted, fontSize = 12.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        val updater = viewModel.updater()
+                        if (!updater.canInstallPackages()) {
+                            context.startActivity(updater.unknownSourcesIntent())
+                            viewModel.setUpdateMessage("Allow installs from Selah Bug, then tap Update again")
+                            return@Button
+                        }
+                        scope.launch {
+                            try {
+                                viewModel.setDownloadProgress(0f)
+                                val apk = withContext(Dispatchers.IO) {
+                                    updater.downloadApk(ui.pendingApkUrl) { p ->
+                                        viewModel.setDownloadProgress(p)
+                                    }
+                                }
+                                context.startActivity(updater.installIntent(apk))
+                                viewModel.setUpdateMessage("Confirm the Android update prompt")
+                            } catch (_: Exception) {
+                                viewModel.setUpdateMessage("Download failed")
+                            } finally {
+                                viewModel.setDownloadProgress(null)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) { Text("Update") }
+                TextButton(onClick = viewModel::dismissUpdateBanner) { Text("Dismiss") }
+            }
+        }
     }
 }
