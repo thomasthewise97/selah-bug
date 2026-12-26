@@ -26,7 +26,8 @@ data class PhoneUiState(
     val confirmCancel: Boolean = false,
     val pendingDeleteStart: Long? = null,
     val editingStart: Long? = null,
-    val showStartEditor: Boolean = false
+    val showStartEditor: Boolean = false,
+    val showActiveEditor: Boolean = false
 )
 
 class PhoneViewModel(app: Application) : AndroidViewModel(app) {
@@ -85,6 +86,19 @@ class PhoneViewModel(app: Application) : AndroidViewModel(app) {
     fun saveEdit(originalStart: Long, newStart: Long, newEnd: Long) {
         _ui.update { it.copy(editingStart = null) }
         mutate { SleepActions.editSleep(it, originalStart, newStart, newEnd) }
+    }
+
+    fun openActiveSleepEditor() {
+        if (repo.state.currentSleepStart != null) {
+            _ui.update { it.copy(tab = "home", showActiveEditor = true, state = repo.state) }
+        }
+    }
+
+    fun dismissActiveEditor() { _ui.update { it.copy(showActiveEditor = false) } }
+
+    fun saveActiveEdit(newStart: Long, type: String, notes: String) {
+        _ui.update { it.copy(showActiveEditor = false) }
+        mutate { SleepActions.editActiveSleep(it, newStart, type, notes) }
     }
 
     fun saveSettings(

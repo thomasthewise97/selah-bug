@@ -5,6 +5,8 @@ object SleepActions {
         val next = state.copy()
         if (next.currentSleepStart == null) {
             next.currentSleepStart = nowMs
+            next.currentSleepType = SleepType.infer(nowMs)
+            next.currentSleepNotes = ""
             next.applyPrediction(nowMs)
         }
         return next
@@ -14,10 +16,17 @@ object SleepActions {
         val next = state.copy()
         val start = next.currentSleepStart ?: return next
         val duration = Math.round((nowMs - start) / 60000.0).toInt()
+        val raw = org.json.JSONObject()
+            .put("start", start)
+            .put("end", nowMs)
+            .put("durationMin", duration)
+            .put("type", next.currentSleepType)
+        if (next.currentSleepNotes.isNotBlank()) raw.put("notes", next.currentSleepNotes)
         val sessions = next.sleeps().toMutableList()
-        sessions += SleepSession(start, nowMs, duration)
+        sessions += SleepSession(start, nowMs, duration, raw)
         next.setSleeps(sessions)
         next.currentSleepStart = null
+        next.currentSleepNotes = ""
         next.applyPrediction(nowMs)
         return next
     }
@@ -25,7 +34,22 @@ object SleepActions {
     fun cancelSleep(state: SelahState, nowMs: Long = System.currentTimeMillis()): SelahState {
         val next = state.copy()
         next.currentSleepStart = null
+        next.currentSleepNotes = ""
         next.applyPrediction(nowMs)
+        return next
+    }
+
+    fun editActiveSleep(
+        state: SelahState,
+        newStart: Long,
+        type: String,
+        notes: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): SelahState {
+        val next = setStart(state, newStart, nowMs)
+        if (next.currentSleepStart == null) return next
+        next.currentSleepType = type
+        next.currentSleepNotes = notes.trim()
         return next
     }
 

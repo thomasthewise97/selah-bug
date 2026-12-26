@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.selahbug.phone.PhoneUiState
 import com.selahbug.phone.PhoneViewModel
 import com.selahbug.shared.SleepSession
+import com.selahbug.shared.SleepType
 import com.selahbug.shared.TimeFormat
 import java.util.Calendar
 
@@ -98,6 +99,9 @@ fun SelahPhoneRoot(viewModel: PhoneViewModel) {
         if (session?.end != null) {
             EditSleepDialog(session, viewModel)
         }
+    }
+    if (ui.showActiveEditor && ui.state.currentSleepStart != null) {
+        ActiveSleepEditorDialog(ui, viewModel)
     }
 }
 
@@ -201,6 +205,9 @@ private fun HomeScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
                     )
                     if (ui.showStartEditor) {
                         StartEditor(start, viewModel)
+                    }
+                    TextButton(onClick = viewModel::openActiveSleepEditor) {
+                        Text("Edit sleep details", color = Color.White)
                     }
                     TextButton(onClick = viewModel::requestCancel) {
                         Text("✕ Cancel timer (started by mistake)", color = Color.White)
@@ -346,6 +353,68 @@ private fun EditSleepDialog(session: SleepSession, viewModel: PhoneViewModel) {
             TextButton(onClick = { viewModel.saveEdit(session.start, start, end) }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = viewModel::dismissEdit) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ActiveSleepEditorDialog(ui: PhoneUiState, viewModel: PhoneViewModel) {
+    val context = LocalContext.current
+    val currentStart = ui.state.currentSleepStart ?: return
+    var start by remember(currentStart) { mutableStateOf(currentStart) }
+    var type by remember(ui.state.currentSleepType) { mutableStateOf(ui.state.currentSleepType) }
+    var notes by remember(ui.state.currentSleepNotes) { mutableStateOf(ui.state.currentSleepNotes) }
+
+    fun pickStart() {
+        val cal = Calendar.getInstance().apply { timeInMillis = start }
+        DatePickerDialog(
+            context,
+            { _, y, m, d ->
+                cal.set(Calendar.YEAR, y)
+                cal.set(Calendar.MONTH, m)
+                cal.set(Calendar.DAY_OF_MONTH, d)
+                TimePickerDialog(
+                    context,
+                    { _, h, min ->
+                        cal.set(Calendar.HOUR_OF_DAY, h)
+                        cal.set(Calendar.MINUTE, min)
+                        cal.set(Calendar.SECOND, 0)
+                        start = cal.timeInMillis
+                    },
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE),
+                    false
+                ).show()
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    AlertDialog(
+        onDismissRequest = viewModel::dismissActiveEditor,
+        title = { Text("Edit active sleep") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Start: ${TimeFormat.dateTime(start)}")
+                TextButton(onClick = { pickStart() }) { Text("Change start time") }
+                Text("Sleep type", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = type == SleepType.NAP, onClick = { type = SleepType.NAP }, label = { Text("Nap") })
+                    FilterChip(selected = type == SleepType.NIGHT, onClick = { type = SleepType.NIGHT }, label = { Text("Night") })
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { viewModel.saveActiveEdit(start, type, notes) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = viewModel::dismissActiveEditor) { Text("Cancel") } }
     )
 }
 

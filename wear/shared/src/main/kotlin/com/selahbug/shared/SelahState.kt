@@ -60,6 +60,14 @@ class SelahState(raw: JSONObject = defaultJson()) {
             else json.put("currentSleepStart", value)
         }
 
+    var currentSleepType: String
+        get() = SleepType.normalize(json.optString("currentSleepType", ""))
+        set(value) { json.put("currentSleepType", SleepType.normalize(value)) }
+
+    var currentSleepNotes: String
+        get() = json.optString("currentSleepNotes", "")
+        set(value) { json.put("currentSleepNotes", value) }
+
     var lastSync: Long
         get() = json.optLong("lastSync", 0L)
         set(value) { json.put("lastSync", value) }
