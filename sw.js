@@ -1,5 +1,12 @@
-const CACHE_NAME = 'selah-bug-v7';
-const APP_SHELL = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'selah-bug-v8';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.json',
+  './push-client.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,5 +41,55 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+  );
+});
+
+function parsePushPayload(event) {
+  const fallback = {
+    title: 'Selah Bug',
+    body: 'Nap reminder',
+    url: './',
+    tag: 'selah-nap'
+  };
+  if (!event.data) return fallback;
+  try {
+    const parsed = event.data.json();
+    return {
+      title: parsed.title || fallback.title,
+      body: parsed.body || fallback.body,
+      url: parsed.url || fallback.url,
+      tag: parsed.tag || fallback.tag
+    };
+  } catch (e) {
+    const text = event.data.text();
+    return Object.assign({}, fallback, { body: text || fallback.body });
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const payload = parsePushPayload(event);
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url || './' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return undefined;
+    })
   );
 });

@@ -181,6 +181,9 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
 .nav-btn.active { color: var(--primary); }
 .live-timer { font-variant-numeric: tabular-nums; }
 .sync-status { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 8px; }
+.push-status { font-size: 0.9rem; color: var(--text); margin-bottom: 6px; }
+.push-hint { font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+.push-hint:empty { display: none; }
 body.is-sleeping #dashboard > .status-grid,
 body.is-sleeping #dashboard > .status-card.awake,
 body.is-sleeping #dashboard > .suggestion { display: none; }
@@ -418,9 +421,16 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
       </div>
       <button class="btn btn-sleep" style="width:100%;" onclick="saveSettings()">Save Settings</button>
       <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="manualSync()">Sync Now</button>
-      <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="requestNotifications()">Enable Notifications</button>
+      <div class="push-settings">
+        <h3 style="margin:18px 0 8px;">Nap reminders</h3>
+        <p id="pushStatus" class="push-status">Lock-screen nap reminders are off on this device.</p>
+        <p id="pushHint" class="push-hint"></p>
+        <button class="btn btn-sleep" id="btnEnablePush" style="width:100%; margin-top:8px;" onclick="enablePushNotifications()">Enable nap reminders</button>
+        <button class="btn btn-secondary" id="btnTestPush" style="width:100%; margin-top:8px; display:none;" onclick="sendTestPushNotification()">Send test notification</button>
+        <button class="btn btn-secondary" id="btnDisablePush" style="width:100%; margin-top:8px; display:none;" onclick="disablePushNotifications()">Turn off nap reminders</button>
+      </div>
       <p style="font-size:0.85rem; color:var(--muted); margin-top:12px;">
-        Birthdate drives age-based defaults. Adaptive averages from recent logs are used when available. Sync updates when the app is open. Add to Home Screen for best iPhone experience.
+        Birthdate drives age-based defaults. Adaptive averages from recent logs are used when available. Sync updates when the app is open. Add to Home Screen for best iPhone experience. Nap reminders can arrive when the phone is locked after you enable them here.
       </p>
     </div>
   </div>
@@ -451,6 +461,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   <button class="nav-btn" onclick="showSection('settings')">⚙️ Settings</button>
 </nav>
 
+<script src="./push-client.js"></script>
 <script>
 let data = {
   name: 'Selah',
@@ -490,6 +501,7 @@ function load() {
   updateUI();
   if (data.syncUrl) pullSync();
   syncWakeWindowIfChanged();
+  refreshPushSettingsUi();
 }
 
 // If the effective wake window changed (new logs, time of day, new day), persist and push it
@@ -656,6 +668,7 @@ function updateUI() {
   const nlEl = document.getElementById('setNotifyLead');
   if (nlEl) nlEl.value = (data.notifyLeadMin || 15);
   document.getElementById('setSyncUrl').value = data.syncUrl || '';
+  refreshPushSettingsUi();
 
   const panel = document.getElementById('sleepClockPanel');
   const startWrap = document.getElementById('sleepStartWrap');
@@ -1189,19 +1202,150 @@ async function pullSync(force) {
   }
 }
 
-function requestNotifications() {
-  if (!('Notification' in window)) {
-    alert('Notifications not supported on this browser.');
+function isStandaloneDisplay() {
+  return window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+
+function currentPushEnv() {
+  return {
+    userAgent: navigator.userAgent || '',
+    standalone: isStandaloneDisplay(),
+    hasPushManager: 'PushManager' in window,
+    hasNotification: 'Notification' in window
+  };
+}
+
+function setPushStatus(message) {
+  const el = document.getElementById('pushStatus');
+  if (el) el.textContent = message;
+}
+
+function refreshPushSettingsUi() {
+  const hintEl = document.getElementById('pushHint');
+  const enableBtn = document.getElementById('btnEnablePush');
+  const testBtn = document.getElementById('btnTestPush');
+  const disableBtn = document.getElementById('btnDisablePush');
+  if (!hintEl || !enableBtn) return;
+  const hint = (window.SelahPushClient && SelahPushClient.iosInstallHint(currentPushEnv())) || '';
+  hintEl.textContent = hint;
+  const subscribed = localStorage.getItem('selahPushEnabled') === '1';
+  enableBtn.style.display = subscribed ? 'none' : '';
+  if (testBtn) testBtn.style.display = subscribed ? '' : 'none';
+  if (disableBtn) disableBtn.style.display = subscribed ? '' : 'none';
+  if (hint) {
+    setPushStatus('Open the Home Screen app to turn on lock-screen nap reminders.');
+  } else if (subscribed) {
+    setPushStatus('Lock-screen nap reminders are on for this device.');
+  } else {
+    setPushStatus('Lock-screen nap reminders are off on this device.');
+  }
+}
+
+async function postPushAction(payload) {
+  if (!data.syncUrl) throw new Error('Save the Sync URL in Settings first.');
+  const res = await fetch(data.syncUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+
+async function getCurrentPushSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+async function enablePushNotifications() {
+  const hint = (window.SelahPushClient && SelahPushClient.iosInstallHint(currentPushEnv())) || '';
+  if (hint) {
+    refreshPushSettingsUi();
+    alert(hint);
     return;
   }
-  Notification.requestPermission().then(perm => {
-    notificationPermission = perm;
-    if (perm === 'granted') alert('Notifications enabled!');
-    else alert('Notifications blocked. You can enable them in browser settings.');
-  });
+  if (!data.syncUrl) {
+    alert('Paste and save the Sync URL first so this phone can register for nap reminders.');
+    return;
+  }
+  if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+    alert('This browser cannot receive lock-screen Selah Bug notifications.');
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    notificationPermission = permission;
+    if (permission !== 'granted') {
+      alert('Notifications are blocked. You can allow them in the phone Settings for Selah Bug.');
+      return;
+    }
+    const keyRes = await postPushAction({ action: 'pushPublicKey' });
+    if (!keyRes || !keyRes.success || !keyRes.publicKey) {
+      alert('The sync script needs the Selah Bug push update before this phone can subscribe.');
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const subscription = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: SelahPushClient.urlBase64ToUint8Array(keyRes.publicKey)
+    });
+    const saved = await postPushAction({
+      action: 'pushSubscribe',
+      subscription: subscription.toJSON(),
+      device: navigator.userAgent.slice(0, 80)
+    });
+    if (!saved || !saved.success) {
+      alert('Could not save this phone for nap reminders. Try Sync Now, then enable again.');
+      return;
+    }
+    localStorage.setItem('selahPushEnabled', '1');
+    refreshPushSettingsUi();
+    alert('Nap reminders are on. You can send a test notification next.');
+  } catch (e) {
+    alert('Could not enable nap reminders on this device.');
+  }
+}
+
+async function sendTestPushNotification() {
+  try {
+    const subscription = await getCurrentPushSubscription();
+    if (!subscription) {
+      alert('Enable nap reminders on this device first.');
+      return;
+    }
+    const res = await postPushAction({ action: 'pushTest', endpoint: subscription.endpoint });
+    if (res && res.success) alert('Test notification sent to this device.');
+    else alert('The test notification could not be sent. Confirm the Apps Script push update is deployed.');
+  } catch (e) {
+    alert('The test notification could not be sent.');
+  }
+}
+
+async function disablePushNotifications() {
+  try {
+    const subscription = await getCurrentPushSubscription();
+    if (subscription) {
+      try {
+        await postPushAction({ action: 'pushUnsubscribe', endpoint: subscription.endpoint });
+      } catch (e) {}
+      await subscription.unsubscribe();
+    }
+    localStorage.removeItem('selahPushEnabled');
+    refreshPushSettingsUi();
+    alert('Nap reminders are off on this device.');
+  } catch (e) {
+    localStorage.removeItem('selahPushEnabled');
+    refreshPushSettingsUi();
+  }
+}
+
+function requestNotifications() {
+  return enablePushNotifications();
 }
 
 function checkNotifications() {
+  if (localStorage.getItem('selahPushEnabled') === '1') return;
   if (typeof Notification === 'undefined') return;
   if (Notification.permission === 'granted') notificationPermission = 'granted';
   if (notificationPermission !== 'granted') return;
@@ -1256,7 +1400,13 @@ load();
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(async () => {
+      try {
+        const sub = await getCurrentPushSubscription();
+        if (sub) localStorage.setItem('selahPushEnabled', '1');
+      } catch (e) {}
+      refreshPushSettingsUi();
+    }).catch(() => {});
   });
 }
 </script>
