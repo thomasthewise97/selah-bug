@@ -121,23 +121,24 @@ tasks.register("verifyPublicPhoneRelease") {
             throw GradleException("Public release APK not found: ${apk.path}")
         }
         val forbidden = listOf(
-            "AKfycbx",
-            "script.google.com/macros",
-            "ntfy.sh/",
-            "BEGIN PRIVATE KEY",
-            "BEGIN RSA PRIVATE KEY",
-            "selah-bug-signing",
-            "storePassword",
-            "androiddebugkey"
+            "script.google.com/" + "macros",
+            "ntfy" + ".sh/",
+            "BEGIN " + "PRIVATE KEY",
+            "BEGIN RSA " + "PRIVATE KEY",
+            "selah-bug-" + "signing",
+            "store" + "Password",
+            "android" + "debugkey"
         )
+        val deploymentPrefix = "AK" + "fycbx"
         val hits = mutableListOf<String>()
         zipTree(apk).visit {
             if (!isDirectory) {
                 val bytes = file.readBytes()
                 val text = bytes.toString(Charsets.ISO_8859_1)
                 forbidden.forEach { needle ->
-                    if (text.contains(needle)) hits += "${path}: $needle"
+                    if (text.contains(needle)) hits += "${path}: forbidden marker"
                 }
+                if (text.contains(deploymentPrefix)) hits += "${path}: deployment id"
             }
         }
         if (hits.isNotEmpty()) {
