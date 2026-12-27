@@ -45,19 +45,15 @@ class PrefsStateStore(context: Context) : StateStore {
     }
 
     fun resolveSyncUrl(stateUrl: String = ""): String {
-        val saved = prefs.getString(KEY_SYNC_URL, "")?.trim().orEmpty()
-        if (saved.isNotBlank()) return saved
-        val fromState = stateUrl.trim()
-        if (fromState.isNotBlank()) {
-            prefs.edit().putString(KEY_SYNC_URL, fromState).apply()
-            return fromState
+        val resolved = SyncUrlResolver.resolve(
+            savedPrefs = prefs.getString(KEY_SYNC_URL, "") ?: "",
+            stateUrl = stateUrl,
+            bakedUrl = BuildConfig.SELAH_SYNC_URL
+        )
+        if (resolved.isNotBlank() && prefs.getString(KEY_SYNC_URL, "").isNullOrBlank()) {
+            prefs.edit().putString(KEY_SYNC_URL, resolved).apply()
         }
-        val baked = BuildConfig.SELAH_SYNC_URL.trim()
-        if (baked.isNotBlank()) {
-            prefs.edit().putString(KEY_SYNC_URL, baked).apply()
-            return baked
-        }
-        return ""
+        return resolved
     }
 
     companion object {

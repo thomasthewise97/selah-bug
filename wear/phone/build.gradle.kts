@@ -5,7 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+fun isPublicRelease(): Boolean =
+    (findProperty("SELAH_PUBLIC_RELEASE") as String?)?.equals("true", ignoreCase = true) == true
+
 fun loadSyncUrl(): String {
+    // Public GitHub Release APKs must never embed a private sync URL.
+    if (isPublicRelease()) return ""
     val fromCli = (findProperty("SELAH_SYNC_URL") as String?)?.trim().orEmpty()
     if (fromCli.isNotEmpty()) return fromCli
     val localFile = rootProject.file("local.properties")
@@ -32,8 +37,8 @@ android {
         applicationId = "com.selahbug.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         val syncUrl = escapeBuildConfig(loadSyncUrl())
         buildConfigField("String", "DEFAULT_SYNC_URL", "\"$syncUrl\"")
         buildConfigField("String", "SELAH_SYNC_URL", "\"$syncUrl\"")
@@ -104,4 +109,40 @@ dependencies {
     implementation("org.json:json:20240303")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+tasks.register("verifyPublicPhoneRelease") {
+    group = "verification"
+    description = "Fail if a public phone release APK contains private URLs or secrets."
+    dependsOn("assembleRelease")
+    doLast {
+        val apk = layout.buildDirectory.file("outputs/apk/release/phone-release.apk").get().asFile
+        if (!apk.exists()) {
+            throw GradleException("Public release APK not found: ${apk.path}")
+        }
+        val forbidden = listOf(
+            "AKfycbx",
+            "script.google.com/macros",
+            "ntfy.sh/",
+            "BEGIN PRIVATE KEY",
+            "BEGIN RSA PRIVATE KEY",
+            "selah-bug-signing",
+            "storePassword",
+            "androiddebugkey"
+        )
+        val hits = mutableListOf<String>()
+        zipTree(apk).visit {
+            if (!isDirectory) {
+                val bytes = file.readBytes()
+                val text = bytes.toString(Charsets.ISO_8859_1)
+                forbidden.forEach { needle ->
+                    if (text.contains(needle)) hits += "${path}: $needle"
+                }
+            }
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException("Public release APK contains private data:\n" + hits.joinToString("\n"))
+        }
+        logger.lifecycle("Public phone release APK passed secret scan: ${apk.name}")
+    }
 }
