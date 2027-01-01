@@ -1,0 +1,23 @@
+# Built artifacts
+.gradle/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local SDK / secrets — never commit
+local.properties
+*.jks
+*.keystore
+keystore.properties
+signing-info.txt
+
+# IDE
+.idea/
+*.iml
+.DS_Store
