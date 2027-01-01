@@ -2,10 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#a86f78">
+<script>
+(function () {
+  var KEY = 'selahTheme';
+  var pref = 'system';
+  try { pref = localStorage.getItem(KEY) || 'system'; } catch (e) {}
+  if (pref !== 'light' && pref !== 'dark') pref = 'system';
+  var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var theme = dark ? 'dark' : 'light';
+  var root = document.documentElement;
+  root.setAttribute('data-theme', theme);
+  root.setAttribute('data-theme-pref', pref);
+  root.style.colorScheme = theme;
+  root.style.background = dark ? '#161214' : '#f8f5f2';
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#8d5760' : '#a86f78');
+})();
+</script>
 <title>Selah Bug</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Selah Bug">
@@ -41,19 +58,64 @@
   --muted: #7f8c8d;
   --success: #27ae60;
   --shadow: 0 4px 20px rgba(0,0,0,0.08);
+  --header-grad: linear-gradient(135deg, #c08b92, #9b646d);
+  --clock-grad: linear-gradient(160deg, #b47b84, #8d5760);
+  --suggestion-bg: linear-gradient(135deg, #fff8e7, #fff3cd);
+  --suggestion-border: #f39c12;
+  --suggestion-strong: #d35400;
+  --btn-secondary: #ecf0f1;
+  --line: #eee;
+  --input-bg: #ffffff;
+  --input-border: #eee;
+  --nav-bg: #ffffff;
+  --modal-bg: #ffffff;
+  --overlay: rgba(0,0,0,0.5);
+  --delete-bg: #fdecea;
+  --delete-fg: #c0392b;
+  --edit-bg: #f6e6e8;
+  --edit-fg: #8a4f59;
+  --history-edit-bg: #faf1f2;
+  --quick-btn-bg: rgba(255,255,255,0.92);
+  --on-accent: #ffffff;
+  --clock-soft: rgba(255,255,255,0.14);
+  --clock-line: rgba(255,255,255,0.8);
+}
+html[data-theme="dark"] {
+  --bg: #161214;
+  --card: #241c1f;
+  --text: #f6eef0;
+  --muted: #cbb8bc;
+  --shadow: 0 4px 20px rgba(0,0,0,0.38);
+  --suggestion-bg: linear-gradient(135deg, #3a2c22, #32261c);
+  --suggestion-strong: #f0b27a;
+  --btn-secondary: #3a3034;
+  --line: #3d3236;
+  --input-bg: #1c1618;
+  --input-border: #4a3c40;
+  --nav-bg: #1c1618;
+  --modal-bg: #241c1f;
+  --overlay: rgba(0,0,0,0.68);
+  --delete-bg: #3a2426;
+  --delete-fg: #ffb4ab;
+  --edit-bg: #3a2a2e;
+  --edit-fg: #f3cdd3;
+  --history-edit-bg: #2c2226;
+  --success: #3dcf7a;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
 body {
   font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 header {
-  background: linear-gradient(135deg, #c08b92, #9b646d);
+  background: var(--header-grad);
   color: white;
-  padding: 20px 16px 16px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 16px 16px;
   text-align: center;
   position: sticky;
   top: 0;
@@ -84,13 +146,13 @@ header .baby-name { font-size: 1.1rem; opacity: 0.95; margin-top: 4px; }
 .status-card.feed { border-top: 4px solid var(--feed); }
 .status-card.awake { border-top: 4px solid var(--awake); }
 .suggestion {
-  background: linear-gradient(135deg, #fff8e7, #fff3cd);
+  background: var(--suggestion-bg);
   border-radius: 14px;
   padding: 14px;
   margin-bottom: 16px;
-  border-left: 4px solid #f39c12;
+  border-left: 4px solid var(--suggestion-border);
 }
-.suggestion strong { color: #d35400; }
+.suggestion strong { color: var(--suggestion-strong); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
 .btn {
   border: none;
@@ -106,7 +168,7 @@ header .baby-name { font-size: 1.1rem; opacity: 0.95; margin-top: 4px; }
 .btn-sleep { background: var(--sleep); color: white; }
 .btn-feed { background: var(--feed); color: white; }
 .btn-end { background: var(--success); color: white; }
-.btn-secondary { background: #ecf0f1; color: var(--text); }
+.btn-secondary { background: var(--btn-secondary); color: var(--text); }
 .section { display: none; }
 .section.active { display: block; }
 .history-item {
@@ -114,7 +176,7 @@ header .baby-name { font-size: 1.1rem; opacity: 0.95; margin-top: 4px; }
   justify-content: space-between;
   align-items: center;
   padding: 12px 0;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--line);
 }
 .history-item:last-child { border-bottom: none; }
 .badge {
@@ -132,17 +194,19 @@ label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9rem;
 input, select, textarea {
   width: 100%;
   padding: 12px;
-  border: 2px solid #eee;
+  border: 2px solid var(--input-border);
   border-radius: 10px;
   font-size: 1rem;
   font-family: inherit;
+  background: var(--input-bg);
+  color: var(--text);
 }
 input:focus, select:focus { outline: none; border-color: var(--primary); }
 .modal {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.5);
+  background: var(--overlay);
   z-index: 100;
   align-items: center;
   justify-content: center;
@@ -150,7 +214,8 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
 }
 .modal.show { display: flex; }
 .modal-content {
-  background: white;
+  background: var(--modal-bg);
+  color: var(--text);
   border-radius: 16px;
   padding: 20px;
   width: 100%;
@@ -163,16 +228,17 @@ input:focus, select:focus { outline: none; border-color: var(--primary); }
   bottom: 0;
   left: 0;
   right: 0;
-  background: white;
+  background: var(--nav-bg);
   display: flex;
   box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
   z-index: 20;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .nav-btn {
   flex: 1;
   padding: 14px 8px;
   border: none;
-  background: white;
+  background: var(--nav-bg);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--muted);
@@ -192,7 +258,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .actions.single .btn { padding: 20px 12px; font-size: 1.15rem; }
 .sleep-clock {
   display: none;
-  background: linear-gradient(160deg, #b47b84, #8d5760);
+  background: var(--clock-grad);
   color: white;
   border-radius: 20px;
   padding: 22px 16px 18px;
@@ -212,7 +278,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 }
 .sleep-clock .started-at { font-size: 1rem; font-weight: 600; opacity: 0.95; margin-bottom: 14px; }
 .sleep-clock .edit-box {
-  background: rgba(255,255,255,0.14);
+  background: var(--clock-soft);
   border-radius: 14px;
   padding: 12px;
   margin-bottom: 14px;
@@ -226,7 +292,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   font-size: 1rem;
   font-weight: 800;
   font-family: inherit;
-  background: rgba(255,255,255,0.92);
+  background: var(--quick-btn-bg);
   color: var(--sleep);
   cursor: pointer;
 }
@@ -235,14 +301,14 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .start-edit-row input[type="datetime-local"] {
   flex: 1;
   min-width: 0;
-  background: white;
+  background: var(--input-bg);
   color: var(--text);
   border: none;
   font-weight: 600;
 }
-.start-edit-row .btn { padding: 12px 16px; background: white; color: var(--sleep); }
+.start-edit-row .btn { padding: 12px 16px; background: var(--card); color: var(--sleep); }
 .edit-msg { font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; font-weight: 600; }
-.sleep-clock .btn-end { width: 100%; padding: 16px 12px; font-size: 1.15rem; background: white; color: var(--success); margin-bottom: 14px; }
+.sleep-clock .btn-end { width: 100%; padding: 16px 12px; font-size: 1.15rem; background: var(--card); color: var(--success); margin-bottom: 14px; }
 
 .sleep-clock .btn-cancel-sleep {
   width: 100%;
@@ -251,7 +317,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   font-size: 0.95rem;
   background: transparent;
   color: white;
-  border: 2px solid rgba(255,255,255,0.8);
+  border: 2px solid var(--clock-line);
 }
 .history-item .history-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .history-item .history-when { font-size: 0.8rem; color: var(--muted); text-align: right; white-space: nowrap; }
@@ -260,8 +326,8 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .history-actions { display: flex; gap: 6px; }
 .btn-delete-sleep {
   border: none;
-  background: #fdecea;
-  color: #c0392b;
+  background: var(--delete-bg);
+  color: var(--delete-fg);
   border-radius: 10px;
   min-width: 44px;
   min-height: 44px;
@@ -290,11 +356,11 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .start-edit-row[hidden] { display: none; }
 .start-edit-row input[type="datetime-local"] { flex: 1 0 100%; width: 100%; font-size: 1rem; padding: 10px 12px; }
 .start-edit-row .btn { flex: 1; }
-.start-edit-row .btn-edit-cancel { background: transparent; color: white; border: 2px solid rgba(255,255,255,0.8); padding: 10px 12px; }
+.start-edit-row .btn-edit-cancel { background: transparent; color: white; border: 2px solid var(--clock-line); padding: 10px 12px; }
 .btn-edit-sleep {
   border: none;
-  background: #f6e6e8;
-  color: #8a4f59;
+  background: var(--edit-bg);
+  color: var(--edit-fg);
   border-radius: 10px;
   min-width: 44px;
   min-height: 44px;
@@ -306,7 +372,7 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 }
 .btn-edit-sleep:active { transform: scale(0.95); }
 .history-edit {
-  background: #faf1f2;
+  background: var(--history-edit-bg);
   border-radius: 12px;
   padding: 12px;
   margin: 4px 0 12px;
@@ -314,7 +380,24 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
 .history-edit .edit-actions { display: flex; gap: 10px; margin-top: 4px; }
 .history-edit .edit-actions .btn { flex: 1; padding: 12px; }
 .history-edit .btn-save { background: var(--sleep); color: white; }
-.history-edit-msg { color: #c0392b; font-size: 0.85rem; font-weight: 700; min-height: 1.1em; margin-top: 6px; }
+.history-edit-msg { color: var(--delete-fg); font-size: 0.85rem; font-weight: 700; min-height: 1.1em; margin-top: 6px; }
+.theme-choice { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.theme-choice label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 6px;
+  border: 2px solid var(--input-border);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.theme-choice input { width: auto; margin: 0; accent-color: var(--primary); }
+.theme-choice label:has(input:checked) { border-color: var(--primary); background: var(--edit-bg); color: var(--edit-fg); }
 </style>
 </head>
 <body>
@@ -387,6 +470,14 @@ body.is-sleeping #dashboard > .suggestion { display: none; }
   <div id="settings" class="section">
     <div class="card">
       <h3 style="margin-bottom:14px;">Baby Settings</h3>
+      <div class="form-group">
+        <label>Appearance</label>
+        <div class="theme-choice" role="radiogroup" aria-label="Appearance">
+          <label><input type="radio" name="themePref" value="system" onchange="setThemePreference(this.value)"> System</label>
+          <label><input type="radio" name="themePref" value="light" onchange="setThemePreference(this.value)"> Light</label>
+          <label><input type="radio" name="themePref" value="dark" onchange="setThemePreference(this.value)"> Dark</label>
+        </div>
+      </div>
       <div class="form-group">
         <label>Baby Name</label>
         <input type="text" id="setName" placeholder="Baby's name">
@@ -480,6 +571,57 @@ let data = {
 
 let notificationPermission = 'default';
 
+const THEME_KEY = 'selahTheme';
+
+function getThemePreference() {
+  try {
+    const pref = localStorage.getItem(THEME_KEY) || 'system';
+    return (pref === 'light' || pref === 'dark') ? pref : 'system';
+  } catch (e) {
+    return 'system';
+  }
+}
+
+function resolveTheme(pref) {
+  if (pref === 'light' || pref === 'dark') return pref;
+  return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+
+function applyTheme(pref) {
+  const choice = (pref === 'light' || pref === 'dark') ? pref : 'system';
+  const theme = resolveTheme(choice);
+  const root = document.documentElement;
+  root.setAttribute('data-theme', theme);
+  root.setAttribute('data-theme-pref', choice);
+  root.style.colorScheme = theme;
+  root.style.background = theme === 'dark' ? '#161214' : '#f8f5f2';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#8d5760' : '#a86f78');
+  document.querySelectorAll('input[name="themePref"]').forEach(function (el) {
+    el.checked = el.value === choice;
+  });
+}
+
+function setThemePreference(pref) {
+  const choice = (pref === 'light' || pref === 'dark') ? pref : 'system';
+  try { localStorage.setItem(THEME_KEY, choice); } catch (e) {}
+  applyTheme(choice);
+}
+
+function refreshThemeSettingsUi() {
+  applyTheme(getThemePreference());
+}
+
+if (window.matchMedia) {
+  const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+  const onThemeMedia = function () {
+    if (getThemePreference() === 'system') applyTheme('system');
+  };
+  if (themeMedia.addEventListener) themeMedia.addEventListener('change', onThemeMedia);
+  else if (themeMedia.addListener) themeMedia.addListener(onThemeMedia);
+}
+
+
 function load() {
   const saved = localStorage.getItem('babyTrackerData');
   if (saved) {
@@ -502,6 +644,7 @@ function load() {
   if (data.syncUrl) pullSync();
   syncWakeWindowIfChanged();
   refreshPushSettingsUi();
+  refreshThemeSettingsUi();
 }
 
 // If the effective wake window changed (new logs, time of day, new day), persist and push it
@@ -669,6 +812,7 @@ function updateUI() {
   if (nlEl) nlEl.value = (data.notifyLeadMin || 15);
   document.getElementById('setSyncUrl').value = data.syncUrl || '';
   refreshPushSettingsUi();
+  refreshThemeSettingsUi();
 
   const panel = document.getElementById('sleepClockPanel');
   const startWrap = document.getElementById('sleepStartWrap');

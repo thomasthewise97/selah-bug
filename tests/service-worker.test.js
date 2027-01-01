@@ -38,6 +38,13 @@ function loadWorker() {
   return { listeners, shown, opened, self };
 }
 
+describe('Selah Bug service worker cache', () => {
+  it('uses the bumped cache name for the theme update', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+    assert.match(source, /const CACHE_NAME = 'selah-bug-v9'/);
+  });
+});
+
 describe('Selah Bug service worker push', () => {
   it('shows a Selah Bug notification when a push arrives', async () => {
     const worker = loadWorker();
