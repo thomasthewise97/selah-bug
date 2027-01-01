@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.selahbug.phone.MainActivity
 import com.selahbug.phone.R
 import com.selahbug.phone.SelahPhoneApp
+import com.selahbug.phone.ThemePreference
 import com.selahbug.shared.SleepActions
 import com.selahbug.shared.SleepChronometer
 import com.selahbug.shared.SleepType
@@ -88,8 +89,12 @@ class SleepTimerService : Service() {
         includeActions: Boolean
     ): RemoteViews {
         val views = RemoteViews(packageName, layoutId)
+        val dark = ThemePreference.isDark(this)
         views.setTextViewText(R.id.notif_title, getString(R.string.sleeping_title))
         views.setTextViewText(R.id.notif_subtitle, subtitle)
+        views.setTextColor(R.id.notif_title, if (dark) 0xFFF8F1F2.toInt() else 0xFF1C1B1F.toInt())
+        views.setTextColor(R.id.notif_subtitle, if (dark) 0xFFC9B8BB.toInt() else 0xFF5F5A5C.toInt())
+        views.setTextColor(R.id.notif_chrono, if (dark) 0xFFFFFFFF.toInt() else 0xFF1C1B1F.toInt())
         val base = SleepChronometer.baseElapsedRealtime(
             startMs = start,
             nowMs = System.currentTimeMillis(),
@@ -115,6 +120,12 @@ class SleepTimerService : Service() {
             )
             views.setOnClickPendingIntent(R.id.notif_end, end)
             views.setOnClickPendingIntent(R.id.notif_edit, edit)
+            val pill = if (dark) R.drawable.notif_pill_dark else R.drawable.notif_pill
+            val pillText = if (dark) 0xFFF6E6E8.toInt() else 0xFF8D5760.toInt()
+            views.setInt(R.id.notif_end, "setBackgroundResource", pill)
+            views.setInt(R.id.notif_edit, "setBackgroundResource", pill)
+            views.setTextColor(R.id.notif_end, pillText)
+            views.setTextColor(R.id.notif_edit, pillText)
         }
         return views
     }

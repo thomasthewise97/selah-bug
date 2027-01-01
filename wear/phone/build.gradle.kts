@@ -37,8 +37,8 @@ android {
         applicationId = "com.selahbug.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         val syncUrl = escapeBuildConfig(loadSyncUrl())
         buildConfigField("String", "DEFAULT_SYNC_URL", "\"$syncUrl\"")
         buildConfigField("String", "SELAH_SYNC_URL", "\"$syncUrl\"")
