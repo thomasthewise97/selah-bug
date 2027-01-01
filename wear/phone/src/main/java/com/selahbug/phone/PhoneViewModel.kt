@@ -36,13 +36,14 @@ data class PhoneUiState(
     val updateDismissed: Boolean = false,
     val checkingUpdate: Boolean = false,
     val downloadProgress: Float? = null,
-    val pendingApkUrl: String = ""
+    val pendingApkUrl: String = "",
+    val themePref: String = ThemePreference.SYSTEM
 )
 
 class PhoneViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as SelahPhoneApp).repository
     private val updater = AppUpdater(app)
-    private val _ui = MutableStateFlow(PhoneUiState(state = repo.state))
+    private val _ui = MutableStateFlow(PhoneUiState(state = repo.state, themePref = ThemePreference.load(app)))
     val ui: StateFlow<PhoneUiState> = _ui
 
     init {
@@ -57,6 +58,12 @@ class PhoneViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setTab(tab: String) { _ui.update { it.copy(tab = tab) } }
+
+    fun setThemePreference(pref: String) {
+        ThemePreference.save(getApplication(), pref)
+        _ui.update { it.copy(themePref = ThemePreference.load(getApplication())) }
+        SleepTimerService.syncFromState(getApplication(), repo.state.currentSleepStart)
+    }
 
     fun syncNow() {
         viewModelScope.launch {

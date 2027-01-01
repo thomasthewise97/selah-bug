@@ -66,14 +66,14 @@ fun SelahPhoneRoot(viewModel: PhoneViewModel) {
     val ui by viewModel.ui.collectAsState()
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 NavigationBarItem(selected = ui.tab == "home", onClick = { viewModel.setTab("home") }, icon = { Text("🏠") }, label = { Text("Home") })
                 NavigationBarItem(selected = ui.tab == "history", onClick = { viewModel.setTab("history") }, icon = { Text("📋") }, label = { Text("History") })
                 NavigationBarItem(selected = ui.tab == "settings", onClick = { viewModel.setTab("settings") }, icon = { Text("⚙️") }, label = { Text("Settings") })
             }
         }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().background(Bg)) {
+        Box(Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when (ui.tab) {
                 "history" -> HistoryScreen(ui, viewModel)
                 "settings" -> SettingsScreen(ui, viewModel)
@@ -132,23 +132,23 @@ private fun HomeScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
             if (ui.updateAvailable && !ui.updateDismissed) {
                 UpdateBanner(ui, viewModel)
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("SLEEP STATUS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("SLEEP STATUS", color = selahMuted(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(if (sleeping) "Sleeping" else "Awake", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Accent)
                     if (!sleeping) {
                         val lastWake = prediction.lastWake
                         Text(
                             if (lastWake != null) "Awake ${TimeFormat.durationMs(ui.nowMs - lastWake)}" else "Awake time —",
-                            color = Muted
+                            color = selahMuted()
                         )
                     }
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E7)), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = selahSuggestionBg()), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("SweetSpot (next sleep)", fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
+                    Text("SweetSpot (next sleep)", fontWeight = FontWeight.Bold, color = selahSuggestionTitle())
                     val next = prediction.nextNapAt
                     val text = when {
                         sleeping -> "Currently sleeping"
@@ -162,10 +162,10 @@ private fun HomeScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
                     Text(text, fontSize = 18.sp)
                     Text(
                         "Wake window: ${prediction.wakeWindowMin} min • ${if (prediction.mode == "manual") "Manual" else "Auto"}",
-                        color = Muted,
+                        color = selahMuted(),
                         fontSize = 13.sp
                     )
-                    Text(ui.syncMessage, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(ui.syncMessage, color = selahMuted(), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
 
@@ -284,13 +284,13 @@ private fun HistoryScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
         Text("History", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Accent)
         Spacer(Modifier.height(12.dp))
         if (sleeps.isEmpty()) {
-            Text("No activity yet. Start tracking!", color = Muted)
+            Text("No activity yet. Start tracking!", color = selahMuted())
         }
         sleeps.forEach { session ->
             val end = session.end ?: return@forEach
             Card(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
                     Modifier.padding(12.dp).fillMaxWidth(),
@@ -301,10 +301,10 @@ private fun HistoryScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
                         Text("Slept ${TimeFormat.durationMin(session.durationMin ?: 0)}", fontWeight = FontWeight.Bold)
                         Text(
                             "${TimeFormat.timeOfDay(session.start)} – ${TimeFormat.timeOfDay(end)}",
-                            color = Muted,
+                            color = selahMuted(),
                             fontSize = 13.sp
                         )
-                        Text(TimeFormat.dateTime(end), color = Muted, fontSize = 12.sp)
+                        Text(TimeFormat.dateTime(end), color = selahMuted(), fontSize = 12.sp)
                     }
                     TextButton(onClick = { viewModel.beginEdit(session.start) }) { Text("Edit") }
                     TextButton(onClick = { viewModel.requestDelete(session.start) }) { Text("Delete") }
@@ -439,6 +439,12 @@ private fun SettingsScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Accent)
+        Text("Appearance", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = ui.themePref == "system", onClick = { viewModel.setThemePreference("system") }, label = { Text("System") })
+            FilterChip(selected = ui.themePref == "light", onClick = { viewModel.setThemePreference("light") }, label = { Text("Light") })
+            FilterChip(selected = ui.themePref == "dark", onClick = { viewModel.setThemePreference("dark") }, label = { Text("Dark") })
+        }
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Baby name") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             value = birthdate,
@@ -460,7 +466,7 @@ private fun SettingsScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
-            Text("Auto uses age, the last 5 days, and time of day.", color = Muted, fontSize = 13.sp)
+            Text("Auto uses age, the last 5 days, and time of day.", color = selahMuted(), fontSize = 13.sp)
         }
         OutlinedTextField(
             value = notifyLead,
@@ -492,14 +498,14 @@ private fun SettingsScreen(ui: PhoneUiState, viewModel: PhoneViewModel) {
         OutlinedButton(onClick = viewModel::syncNow, modifier = Modifier.fillMaxWidth()) {
             Text("Sync Now")
         }
-        Text(ui.syncMessage, color = Muted)
+        Text(ui.syncMessage, color = selahMuted())
         Text("App version v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
         OutlinedButton(
             onClick = { viewModel.checkForUpdates(force = true) },
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (ui.checkingUpdate) "Checking…" else "Check for updates") }
         if (ui.updateMessage.isNotBlank()) {
-            Text(ui.updateMessage, color = Muted)
+            Text(ui.updateMessage, color = selahMuted())
         }
         if (ui.updateAvailable) {
             UpdateBanner(ui, viewModel)
@@ -513,14 +519,14 @@ private fun UpdateBanner(ui: PhoneUiState, viewModel: PhoneViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E7)),
+        colors = CardDefaults.cardColors(containerColor = selahSuggestionBg()),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Update available (v${ui.updateVersion})", fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
+            Text("Update available (v${ui.updateVersion})", fontWeight = FontWeight.Bold, color = selahSuggestionTitle())
             ui.downloadProgress?.let { progress ->
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Text("${(progress * 100).toInt()}%", color = Muted, fontSize = 12.sp)
+                Text("${(progress * 100).toInt()}%", color = selahMuted(), fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
